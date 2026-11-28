@@ -1,0 +1,299 @@
+(()=>{
+const G=window.FTL,sb=(G.SUPABASE_URL&&window.supabase)?supabase.createClient(G.SUPABASE_URL,G.SUPABASE_KEY):null;
+const DEF_NET=[['/','FTL International'],['/trade','FTL Trade'],['/tech','FTL Tech'],['/motors','FTL Motors'],['/build','FTL Build'],['/labs','FTL Labs']];
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+let S=window.SITE,NET=DEF_NET,C={},admin=false,CODE='',adPanel='edit',basket=JSON.parse(sessionStorage.getItem('b')||'[]');
+const ED=()=>document.body.classList.contains('edit');
+const E=(k,d,t='span')=>`<${t} data-k="${k}">${C[k]??d}</${t}>`;
+const lst=(id,d)=>{try{return JSON.parse(C['L.'+id])||d}catch(e){return d}};
+const card=(m,i)=>`<div class="cd tilt" data-cat="${m.c}"><button class="del">Remove</button><div class="em" data-f="e">${m.e}</div><small data-f="c">${m.c}</small><h3 data-f="n">${m.n}</h3><div class="pr" data-f="p">${m.p}</div><button class="chip add">Add to enquiry</button></div>`;
+const SKEL={
+hero:()=>({k:'hero',h:'New headline',p:'New supporting text.',c:'Call to action',go:(S.tabs[0]&&S.tabs[0].id)||'home',e:'✨'}),
+cards:()=>({k:'cards',t:'New section',i:[['🙂','Card one','Description.'],['⭐','Card two','Description.'],['🚀','Card three','Description.']]}),
+stats:()=>({k:'stats',i:[[10,'Stat one'],[20,'Stat two'],[30,'Stat three']]}),
+steps:()=>({k:'steps',t:'New steps',i:[['Step one','Description.'],['Step two','Description.']]}),
+faq:()=>({k:'faq',t:'FAQ',i:[['Question?','Answer.']]}),
+quotes:()=>({k:'quotes',t:'Testimonials',i:[['Quote text.','Name, company']]}),
+text:()=>({k:'text',t:'New section',p:'Edit this text in the admin panel.'}),
+catalog:()=>({k:'catalog',t:'New catalogue',i:[{e:'🆕',c:'Category',n:'New item',p:'Price on request'}]}),
+calc:()=>({k:'calc',t:'New calculator',in:[['x','Input',10]],c:[],f:'v.x',o:'Result',u:''}),
+bot:()=>({k:'bot',t:'FAQ bot',g:'How can I help?',qa:[['Sample question','Sample answer.']]}),
+form:()=>({k:'form',t:'Contact',o:['General enquiry']})
+};
+const R={
+hero:(b,p)=>`<section class="hero"><canvas class="cv"></canvas><div><h1>${E(p+'h',b.h)}</h1>${E(p+'p',b.p,'p')}<a class="btn" href="#${b.go}">${E(p+'c',b.c)}</a></div><div class="bg">${E(p+'e',b.e)}</div></section>`,
+cards:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2><div class="grid">${b.i.map((x,i)=>`<div class="cd tilt"><div class="em">${E(p+i+'e',x[0])}</div><h3>${E(p+i+'t',x[1])}</h3>${E(p+i+'d',x[2],'p')}</div>`).join('')}</div></section>`,
+stats:(b,p)=>`<section class="blk"><div class="stats">${b.i.map((x,i)=>`<div class="stat"><b data-n="${x[0]}">0</b><div>${E(p+i,x[1])}</div></div>`).join('')}</div></section>`,
+steps:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2>${b.i.map((x,i)=>`<div class="stp"><h3>${E(p+i+'t',x[0])}</h3>${E(p+i+'d',x[1],'p')}</div>`).join('')}</section>`,
+faq:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2>${b.i.map((x,i)=>`<details><summary>${E(p+i+'q',x[0])}</summary>${E(p+i+'a',x[1],'p')}</details>`).join('')}</section>`,
+quotes:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2>${b.i.map((x,i)=>`<blockquote class="qt">${E(p+i+'q',x[0])}<p style="color:var(--ac);margin-top:8px">${E(p+i+'w',x[1])}</p></blockquote>`).join('')}</section>`,
+text:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2>${E(p+'p',b.p,'p')}</section>`,
+catalog:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2><div class="fl"><input class="srch" placeholder="Search"><div class="cats"></div></div><div class="grid cat" data-lid="${p}">${lst(p,b.i).map(card).join('')}</div><button class="btn addi" data-add="${p}">+ Add item</button></section>`,
+calc:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2><div class="calc" data-fx="${encodeURIComponent(b.f)}"><div class="ci">${b.in.map(f=>`<label>${E(p+f[0]+'l',f[1])}<input type="number" data-v="${f[0]}" value="${f[2]}"></label>`).join('')}${(b.c||[]).map(f=>`<label>${E(p+f[0]+'l',f[1])}<b class="cst" data-c="${f[0]}" data-k="${p}${f[0]}v">${C[p+f[0]+'v']??f[2]}</b></label>`).join('')}</div><div class="co"><small>${E(p+'o',b.o)}</small><b class="res">0</b><span>${E(p+'u',b.u||'')}</span></div></div></section>`,
+bot:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2><div class="chat"><div class="msgs"><div class="m b">${E(p+'g',b.g)}</div></div><div class="qs">${b.qa.map((x,i)=>`<button class="chip q">${E(p+i+'q',x[0])}</button><span class="ans" data-k="${p}${i}a">${C[p+i+'a']??x[1]}</span>`).join('')}</div></div></section>`,
+form:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2><form class="cf"><input name="name" placeholder="Your name" required><input name="email" type="email" placeholder="Email" required><input name="phone" placeholder="Phone / WhatsApp"><select name="topic">${b.o.map(o=>`<option>${o}</option>`).join('')}</select><textarea name="message" rows="5" placeholder="What do you need? Quantities, budget, timeline." required></textarea><input name="_gotcha" style="display:none" tabindex="-1"><button class="btn" type="submit">${E(p+'b','Send message')}</button></form><div class="ok">${E(p+'ok','Thanks. We reply within one working day.')}</div><p style="margin-top:24px;color:var(--mut)">${E(p+'a','Office address, phone and email go here.')}</p></section>`};
+function netLinks(){return NET.filter(n=>n[2]!==false||ED()).map(n=>`<a href="${n[0]}"${n[2]===false?' style="opacity:.45"':''}>${n[1]}</a>`).join('')}
+function navLinks(){return S.tabs.map(t=>`<a href="#${t.id}" data-t="${t.id}">${E('nav.'+t.id,t.l)}</a>${ED()?`<button class="xt" data-rmtab="${t.id}" type="button" title="Delete tab">✕</button>`:''}`).join('')+(ED()?`<button class="addt" id="addtab" type="button">+ Tab</button>`:'')}
+const ADMIN_TABS=[['edit','Edit Page Content'],['struct','Page Structure'],['net','Network'],['leads','Leads'],['settings','Site Settings']];
+function adminGate(){
+  return `<section class="blk" style="max-width:460px;margin:0 auto;text-align:center">
+  <h2>🔒 Admin Portal</h2>
+  <p style="color:var(--mut);margin-bottom:26px">Enter the admin access code to unlock editing and site controls.</p>
+  ${!sb?'<p style="color:#ff7a59;margin-bottom:16px">Can\'t reach the backend right now (Supabase didn\'t load). You can still try your code once it reconnects.</p>':''}
+  <input id="pin" type="password" placeholder="Admin access code" style="text-align:center;font-size:1.05rem;margin-bottom:16px">
+  <button class="btn" id="unlockBtn" style="width:100%">Unlock Panel</button>
+  </section>`;
+}
+function adminDash(){
+  return `<section class="blk">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+  <h2 style="margin:0">🔓 Admin Portal</h2>
+  <button class="btn" id="lockBtn" type="button" style="padding:8px 16px">🔒 Lock panel</button>
+  </div>
+  <p style="color:var(--mut);margin:14px 0 22px">${sb?'Signed in.':'Demo mode - Supabase is not connected, nothing here is saved for other visitors.'} Choose what to manage.</p>
+  <div class="fl">${ADMIN_TABS.map(([id,label])=>`<button class="chip adt${adPanel==id?' on':''}" data-p="${id}">${label}</button>`).join('')}</div>
+  <div id="adpanel" style="margin-top:26px"></div>
+  </section>`;
+}
+function panelEdit(){
+  return `<p style="color:var(--mut);max-width:560px">Text, prices, FAQ answers and catalogue items are edited directly on the page. Click below to open the site with editing turned on, click anything with a dashed outline to change it, add or remove tabs/blocks right there, then use "Save all" in the bar at the bottom.</p>
+  <button class="btn" id="goEdit" style="margin-top:14px">Go to live site (editing on)</button>`;
+}
+function tabRow(t){
+  return `<div class="cd" data-id="${t.id}" style="display:flex;align-items:center;gap:10px">
+  <input class="tb-l" value="${(t.l||'').replace(/"/g,'&quot;')}" placeholder="Tab label" style="flex:1">
+  <small style="opacity:.55;white-space:nowrap">id: ${t.id}</small>
+  <button class="delTab" type="button" title="Delete this tab" style="background:#ff7a59;border:none;color:#111;border-radius:8px;width:30px;height:30px;cursor:pointer">✕</button>
+  </div>`;
+}
+function panelStruct(){
+  return `<p style="color:var(--mut);font-size:.85rem;margin-bottom:14px">Site name, tagline and tabs. Hit ✕ to delete a whole tab (everything on it goes too). To add/remove blocks inside a tab, or add/remove catalogue items, use "Edit Page Content" and edit live on the page - every block there has its own ✕ too.</p>
+  <div class="ci" style="max-width:460px;margin-bottom:18px">
+  <label>Site name <input id="st-name" value="${(S.name||'').replace(/"/g,'&quot;')}"></label>
+  <label>Short mark (badge) <input id="st-mark" value="${(S.mark||'').replace(/"/g,'&quot;')}"></label>
+  <label>Top strip announcement <input id="st-ann" value="${(S.ann||'').replace(/"/g,'&quot;')}"></label>
+  <label>Tagline (footer) <input id="st-tag" value="${(S.tag||'').replace(/"/g,'&quot;')}"></label>
+  </div>
+  <h3 style="margin-bottom:10px">Tabs</h3>
+  <div id="tabrows">${S.tabs.map(tabRow).join('')}</div>
+  <button class="btn" id="tabadd" type="button" style="margin:12px 0 18px">+ Add tab</button>
+  <div><button class="btn" id="stxsave">Save structure</button></div>`;
+}
+function panelNet(){
+  const rows=NET.map(n=>`<div class="cd"><input class="nh" value="${n[0]}" placeholder="file.html"><input class="nl" value="${n[1]}" placeholder="Label"><label style="width:auto"><input type="checkbox" class="nv" ${n[2]===false?'':'checked'}> Visible</label><button class="delnet" type="button">✕ Remove completely</button></div>`).join('');
+  return `<h3 style="margin-bottom:6px">Sub-sites shown in the top strip</h3><p style="color:var(--mut);font-size:.85rem;margin-bottom:14px">Uncheck "Visible" to hide a business you're not running right now but keep the page, or hit "Remove completely" to drop it from the network everywhere (the page file stays on disk, just unlisted).</p>${rows}<button class="btn" id="netadd" type="button" style="margin:14px 0 0">+ Add sub-site</button><div style="margin-top:14px"><button class="btn" id="netsave">Save</button></div>`;
+}
+function panelSettings(){
+  return `<div class="ci" style="max-width:420px;margin-bottom:20px">
+  <label>Accent <input type="color" id="c1"></label>
+  <label>Accent 2 <input type="color" id="c2"></label>
+  <label>Background <input type="color" id="c3"></label>
+  <label>Background 2 <input type="color" id="c4"></label>
+  </div>
+  <button class="btn" id="savecolors">Save colours</button>
+  <hr style="border-color:#ffffff22;margin:26px 0">
+  <button class="btn" id="cc">Change admin code</button>`;
+}
+function fillAdPanel(){
+  const el=$('#adpanel');if(!el)return;
+  if(adPanel=='edit'){el.innerHTML=panelEdit();$('#goEdit').onclick=()=>{location.hash=S.tabs[0].id;setEdit(true)}}
+  else if(adPanel=='struct'){
+    el.innerHTML=panelStruct();
+    const wireDel=()=>$$('.delTab',el).forEach(b=>b.onclick=()=>{
+      if($$('.cd[data-id]',el).length<=1)return alert('Keep at least one tab.');
+      if(!confirm('Delete this tab and everything on it?'))return;
+      b.closest('[data-id]').remove();
+    });
+    $('#tabadd').onclick=()=>{
+      const id=(prompt('New tab id - short, no spaces (e.g. services)')||'').trim().toLowerCase().replace(/[^a-z0-9]/g,'');
+      if(!id)return;
+      if($$('.cd[data-id]',el).some(r=>r.dataset.id==id))return alert('A tab with that id already exists.');
+      const label=prompt('Tab label - what visitors see','New tab')||'New tab';
+      $('#tabadd').insertAdjacentHTML('beforebegin',tabRow({id,l:label}));
+      wireDel();
+    };
+    wireDel();
+    $('#stxsave').onclick=()=>{
+      const rows=$$('.cd[data-id]',el);
+      if(!rows.length)return alert('Keep at least one tab.');
+      const existingById={};S.tabs.forEach(t=>existingById[t.id]=t);
+      S.name=$('#st-name').value.trim()||S.name;
+      S.mark=$('#st-mark').value.trim()||S.mark;
+      S.ann=$('#st-ann').value;
+      S.tag=$('#st-tag').value;
+      S.tabs=rows.map(r=>{
+        const id=r.dataset.id,label=$('.tb-l',r).value.trim()||id;
+        if(existingById[id]){existingById[id].l=label;return existingById[id]}
+        return{id,l:label,b:[{k:'text',t:label,p:'New tab. Edit this text, or use "+ Add block" to add sections.'}]};
+      });
+      saveStructure(false);
+    };
+  }
+  else if(adPanel=='net'){
+    el.innerHTML=panelNet();
+    const wireDel=()=>$$('.delnet',el).forEach(b=>b.onclick=()=>b.closest('.cd').remove());
+    $('#netadd').onclick=()=>{$('#netadd').insertAdjacentHTML('beforebegin',`<div class="cd"><input class="nh" placeholder="file.html"><input class="nl" placeholder="Label"><label style="width:auto"><input type="checkbox" class="nv" checked> Visible</label><button class="delnet" type="button">✕</button></div>`);wireDel()};
+    wireDel();
+    $('#netsave').onclick=()=>{NET=$$('.cd',el).map(r=>[$('.nh',r).value.trim(),$('.nl',r).value.trim(),$('.nv',r).checked]).filter(n=>n[0]&&n[1]);saveStructure(true)};
+  }
+  else if(adPanel=='leads'){
+    el.innerHTML='Loading…';
+    (sb&&CODE?sb.rpc('read_leads',{p_code:CODE}):Promise.resolve({error:{message:'Connect Supabase and unlock the panel first'}})).then(({data,error})=>{
+      el.innerHTML=error?error.message:((data||[]).map(l=>`<div class="cd"><b>${l.name}</b> · ${l.site} · ${l.topic||''}<br>${l.email} ${l.phone||''}<p>${l.message}</p><small>${new Date(l.created_at).toLocaleString()}</small></div>`).join('')||'No leads yet.');
+    });
+  }
+  else if(adPanel=='settings'){
+    el.innerHTML=panelSettings();
+    [['c1','ac'],['c2','ac2'],['c3','bg'],['c4','bg2']].forEach(([id,key])=>{const i=$('#'+id);if(i){i.value=getComputedStyle(document.documentElement).getPropertyValue('--'+key).trim();i.oninput=e=>{document.documentElement.style.setProperty('--'+key,e.target.value);C['th.'+key]=e.target.value}}});
+    $('#savecolors').onclick=async()=>{
+      if(sb&&CODE){const{error}=await sb.rpc('save_content',{p_site:S.id,p_items:C,p_code:CODE});alert(error?error.message:'Saved to Supabase')}
+      else if(sb){alert('Enter the admin code again (session expired).')}
+      else{localStorage['ftl_'+S.id]=JSON.stringify(C);alert('Saved in this browser (demo mode)')}
+    };
+    $('#cc').onclick=()=>{
+      if(!sb||!CODE)return alert('Unlock the panel first.');
+      const nw=prompt('New admin access code (min 4 characters)');if(!nw||nw.length<4)return;
+      if(nw!==prompt('Type the new code again to confirm'))return alert("Codes didn't match, nothing changed.");
+      sb.rpc('change_admin_code',{p_old:CODE,p_new:nw}).then(({error})=>{if(error)return alert(error.message);CODE=nw;alert('Admin code changed.')});
+    };
+  }
+}
+function doRender(){
+  const th=S.theme;for(const k in th)document.documentElement.style.setProperty('--'+k,C['th.'+k]??th[k]);
+  if(localStorage.lt==1)document.body.classList.add('lt');
+  document.title=S.name;
+  $('#root').innerHTML=`<div id="bar"></div>
+  <div class="strip"><span>${E('ann',S.ann)}</span><span>${netLinks()}</span></div>
+  <header><a class="logo" href="#${S.tabs[0].id}"><i>${E('mark',S.mark)}</i>${E('brand',S.name)}</a><nav>${navLinks()}<button id="th" title="Light or dark">◐</button></nav></header>
+  ${S.tabs.map(t=>`<main class="pg" id="t-${t.id}">${ED()?`<div class="btoolbar"><button class="addb" data-tab="${t.id}" type="button">+ Add block</button></div>`:''}${t.b.map((b,i)=>ED()?`<div class="bwrap">${R[b.k](b,t.id+'.'+i+'.')}<button class="xb" data-tab="${t.id}" data-idx="${i}" type="button">✕ Remove this block (${b.k})</button></div>`:R[b.k](b,t.id+'.'+i+'.')).join('')}</main>`).join('')}
+  <main class="pg" id="t-admin">${admin?adminDash():adminGate()}</main>
+  <footer><div><h3>${E('f.n',S.name)}</h3>${E('f.t',S.tag,'p')}</div><div><b>${E('f.h','Our companies')}</b>${NET.filter(n=>n[2]!==false).map(n=>`<a href="${n[0]}">${n[1]}</a>`).join('')}</div><div><b>${E('f.h2','WhatsApp')}</b><span data-k="wa">${C.wa??'971500000000'}</span></div><small>${E('f.c','© FTL International. All rights reserved.')} &nbsp;<a href="#admin" id="adm">🔒 Admin</a></small></footer>
+  <a id="tray" href="#${S.contact}"></a><a id="wa" href="#" target="_blank">WhatsApp</a><button id="top">↑</button>
+  <div id="ab"><b>Editing</b><button id="sv">Save all</button><button id="ex">Exit</button></div>`;
+  wire();route();$$('.cv').forEach(fx);$$('.calc').forEach(calc);
+  if((location.hash||'').slice(1)=='admin'&&$('#adpanel'))fillAdPanel();
+}
+let lastGoodS=null;
+function render(){
+  try{doRender();lastGoodS=JSON.parse(JSON.stringify(S))}
+  catch(e){console.error(e);if(lastGoodS){alert('That structure broke the page: '+e.message+'. Reverting to the last working version.');S=lastGoodS;doRender()}else{alert('The site structure is invalid: '+e.message)}}
+}
+function calc(el){const v={},c={};$$('[data-v]',el).forEach(i=>v[i.dataset.v]=+i.value||0);$$('[data-c]',el).forEach(i=>c[i.dataset.c]=parseFloat(i.textContent.replace(/[^0-9.]/g,''))||0);let r=0;try{r=Function('v','c','return '+decodeURIComponent(el.dataset.fx))(v,c)}catch(e){}$('.res',el).textContent=isFinite(r)?r.toLocaleString(undefined,{maximumFractionDigits:2}):'—'}
+function tray(){const t=$('#tray');t.style.display=basket.length?'block':'none';t.textContent='Enquiry list ('+basket.length+')'}
+function route(){const h=(location.hash||'#'+S.tabs[0].id).slice(1),p=$('#t-'+h)?h:S.tabs[0].id;
+  $$('.pg').forEach(e=>e.classList.toggle('on',e.id=='t-'+p));$$('nav a').forEach(a=>a.classList.toggle('on',a.dataset.t==p));scrollTo(0,0);
+  if(p==S.contact){const m=$('textarea');if(m&&basket.length&&!m.value)m.value='I would like a quote for: '+basket.join(', ')+'.\n'}
+  $$('.stp,[data-n]').forEach(e=>io.observe(e))}
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;e.target.classList.add('in');if(e.target.dataset.n&&!e.target.d){e.target.d=1;const t=+e.target.dataset.n;let n=0;const s=setInterval(()=>{n+=Math.ceil(t/40);if(n>=t){n=t;clearInterval(s)}e.target.textContent=n},30)}}));
+function filt(g){const q=$('.srch',g.parentNode).value.toLowerCase(),a=$('.cats .on',g.parentNode)?.dataset.c||'';$$('.cd',g).forEach(c=>c.style.display=(!a||c.dataset.cat==a)&&c.textContent.toLowerCase().includes(q)?'':'none')}
+function cats(g){const cs=[...new Set($$('.cd',g).map(c=>c.dataset.cat))],w=$('.cats',g.parentNode);w.innerHTML=`<button class="chip on" data-c="">All</button>`+cs.map(c=>`<button class="chip" data-c="${c}">${c}</button>`).join('');$$('.chip',w).forEach(b=>b.onclick=()=>{$$('.chip',w).forEach(x=>x.classList.remove('on'));b.classList.add('on');filt(g)})}
+async function saveStructure(isGlobal){
+  if(sb&&CODE){
+    const cfg=isGlobal?{net:NET}:S;
+    const site=isGlobal?'_global':S.id;
+    const{error}=await sb.rpc('save_structure',{p_site:site,p_config:cfg,p_code:CODE});
+    if(error)alert(error.message);
+  }else if(sb){
+    alert('Enter the admin code again (session expired) before saving.');
+  }else{
+    if(isGlobal)localStorage.ftl_net=JSON.stringify(NET);
+    else localStorage['ftl_struct_'+S.id]=JSON.stringify(S);
+    alert('Saved in this browser (demo mode) - connect Supabase in config.js so this is saved for every visitor.');
+  }
+  render();
+}
+function wire(){
+  $$('.cat').forEach(g=>{cats(g);$('.srch',g.parentNode).oninput=()=>filt(g)});
+  $$('.add').forEach(b=>b.onclick=()=>{if(ED())return;basket.push($('h3',b.parentNode).textContent);sessionStorage.b=JSON.stringify(basket);tray();b.textContent='Added ✓'});
+  $$('.del').forEach(b=>b.onclick=e=>{e.stopPropagation();b.parentNode.remove()});
+  $$('[data-add]').forEach(b=>b.onclick=()=>{const g=$('.cat',b.parentNode);g.insertAdjacentHTML('beforeend',card({e:'🆕',c:'New',n:'New item',p:'Price on request'}));wire();setEdit(true)});
+  $$('.calc').forEach(c=>c.oninput=()=>calc(c));
+  $$('.q').forEach(b=>b.onclick=()=>{if(ED())return;const m=$('.msgs',b.closest('.chat')),a=b.nextElementSibling.textContent;m.insertAdjacentHTML('beforeend',`<div class="m u">${b.textContent}</div><div class="m b" id="ty">…</div>`);m.scrollTop=1e4;setTimeout(()=>{$('#ty').textContent=a;$('#ty').removeAttribute('id');m.scrollTop=1e4},700)});
+  $$('.cf').forEach(f=>f.onsubmit=async e=>{e.preventDefault();if(!G.FORMSPREE_ID)return alert('Add FORMSPREE_ID in config.js first.');
+    const d=new FormData(f);d.append('_subject','New enquiry: '+S.name);const r=await fetch('https://formspree.io/f/'+G.FORMSPREE_ID,{method:'POST',body:d,headers:{Accept:'application/json'}});
+    if(r.ok){if(sb)sb.from('leads').insert({site:S.id,name:d.get('name'),email:d.get('email'),phone:d.get('phone'),topic:d.get('topic'),message:d.get('message')});basket=[];sessionStorage.b='[]';tray();f.style.display='none';f.nextElementSibling.style.display='block'}else alert('Could not send. Try again.')});
+  $$('.tilt').forEach(c=>{c.onmousemove=e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;c.style.transform=`perspective(700px) rotateY(${x*12}deg) rotateX(${-y*12}deg)`};c.onmouseleave=()=>c.style.transform=''});
+  $('#th').onclick=()=>{document.body.classList.toggle('lt');localStorage.lt=+document.body.classList.contains('lt')};
+  $('#top').onclick=()=>scrollTo(0,0);
+  $('#wa').onclick=e=>{e.target.href='https://wa.me/'+$('[data-k=wa]').textContent.replace(/\D/g,'')};
+  $('#ex').onclick=()=>setEdit(false);
+  const addtab=$('#addtab');if(addtab)addtab.onclick=()=>{
+    const id=(prompt('New tab id - short, no spaces (e.g. services)')||'').trim().toLowerCase().replace(/[^a-z0-9]/g,'');
+    if(!id)return;if(S.tabs.some(t=>t.id==id))return alert('A tab with that id already exists.');
+    const label=prompt('Tab label - what visitors see','New tab')||'New tab';
+    S.tabs.push({id,l:label,b:[{k:'text',t:label,p:'New tab. Edit this text, or use "+ Add block" to add sections.'}]});
+    saveStructure(false);
+  };
+  $$('.xt').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();
+    if(S.tabs.length<=1)return alert('Keep at least one tab.');
+    if(!confirm('Delete this tab and everything on it?'))return;
+    S.tabs=S.tabs.filter(t=>t.id!=b.dataset.rmtab);
+    saveStructure(false);
+  });
+  $$('.addb').forEach(b=>b.onclick=()=>{
+    const types=Object.keys(SKEL).join(', ');
+    const type=(prompt('Block type to add: '+types)||'').trim().toLowerCase();
+    if(!SKEL[type])return alert('Unknown block type. Choose one of: '+types);
+    const tab=S.tabs.find(t=>t.id==b.dataset.tab);tab.b.push(SKEL[type]());
+    saveStructure(false);
+  });
+  $$('.xb').forEach(b=>b.onclick=()=>{
+    if(!confirm('Remove this block?'))return;
+    const tab=S.tabs.find(t=>t.id==b.dataset.tab);tab.b.splice(+b.dataset.idx,1);
+    saveStructure(false);
+  });
+  $$('.adt').forEach(b=>b.onclick=()=>{adPanel=b.dataset.p;$$('.adt').forEach(x=>x.classList.toggle('on',x==b));fillAdPanel()});
+  const lockBtn=$('#lockBtn');if(lockBtn)lockBtn.onclick=()=>{CODE='';admin=false;setEdit(false);render();route()};
+  const pinEl=$('#pin');
+  if(pinEl){
+    const unlock=()=>{
+      const code=$('#pin').value;if(!code)return;
+      if(!sb)return alert("Can't verify right now - the backend hasn't loaded. Check your connection and try again.");
+      sb.rpc('verify_admin',{p_code:code}).then(({data,error})=>{
+        if(error||!data)return alert('Wrong code.');
+        CODE=code;admin=true;render();route();
+      }).catch(()=>alert('Could not reach the backend. Try again.'));
+    };
+    $('#unlockBtn').onclick=unlock;
+    pinEl.onkeydown=e=>{if(e.key=='Enter')unlock()};
+  }
+  $('#sv').onclick=async()=>{$$('[data-k]').forEach(e=>C[e.dataset.k]=e.textContent);
+    $$('.cat').forEach(g=>C['L.'+g.dataset.lid]=JSON.stringify($$('.cd',g).map(c=>{const f=k=>$(`[data-f=${k}]`,c).textContent;return{e:f('e'),c:f('c'),n:f('n'),p:f('p')}})));
+    if(sb&&CODE){
+      const{error}=await sb.rpc('save_content',{p_site:S.id,p_items:C,p_code:CODE});
+      alert(error?error.message:'Saved to Supabase');
+    }else if(sb){
+      alert('Enter the admin code again (session expired) before saving.');
+    }else{
+      localStorage['ftl_'+S.id]=JSON.stringify(C);alert('Saved in this browser (demo mode)');
+    }};
+  let q=0;setInterval(()=>{const a=$$('.pg.on .qt');if(a.length){a.forEach((e,i)=>e.classList.toggle('on',i==q%a.length));q++}},4000);
+  const q0=$('.pg.on .qt');if(q0)q0.classList.add('on');
+}
+function setEdit(on,demo){document.body.classList.toggle('edit',on);$('#ab').style.display=on?'flex':'none';$$('[data-k],[data-f]').forEach(e=>e.contentEditable=on);
+  if(on&&demo)alert('Demo mode: Supabase is not connected, edits save in this browser only.')}
+function fx(c){const x=c.getContext('2d');let W,H,P;const rs=()=>{W=c.width=c.offsetWidth;H=c.height=c.offsetHeight;P=Array.from({length:60},()=>({x:Math.random()*W,y:Math.random()*H,v:Math.random()*2+.5,r:Math.random()*4+1}))};rs();addEventListener('resize',rs);
+  const m=S.fx,col=getComputedStyle(document.documentElement).getPropertyValue('--ac').trim()||'#fff';
+  (function f(){if(c.offsetParent){x.clearRect(0,0,W,H);x.fillStyle=x.strokeStyle=col;P.forEach((a,i)=>{
+    if(m=='rise'){a.y-=a.v;if(a.y<-10)a.y=H+10;x.beginPath();x.arc(a.x,a.y,a.r,0,7);x.globalAlpha=.4;x.fill()}
+    else if(m=='speed'){a.x+=a.v*6;if(a.x>W)a.x=-80;x.globalAlpha=.5;x.fillRect(a.x,a.y,a.v*30,2)}
+    else{a.x+=a.v-1.2;a.y+=Math.sin(a.x/60);if(a.x<0||a.x>W)a.x=Math.random()*W;x.globalAlpha=.8;x.fillRect(a.x,a.y,3,3);P.slice(i+1).forEach(b=>{const d=Math.hypot(a.x-b.x,a.y-b.y);if(d<110){x.globalAlpha=1-d/110;x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke()}})}});x.globalAlpha=1}requestAnimationFrame(f)})()}
+addEventListener('scroll',()=>{const h=document.documentElement;$('#bar').style.width=scrollY/(h.scrollHeight-innerHeight)*100+'%';$('#top').style.display=scrollY>600?'block':'none'},{passive:true});
+addEventListener('hashchange',route);
+(async()=>{try{
+  if(sb){
+    const[{data:cd},{data:sd},{data:gd}]=await Promise.all([
+      sb.from('site_content').select('*').eq('site',S.id),
+      sb.from('site_structure').select('config').eq('site',S.id).maybeSingle(),
+      sb.from('site_structure').select('config').eq('site','_global').maybeSingle()
+    ]);
+    (cd||[]).forEach(r=>C[r.key]=r.value);
+    if(sd&&sd.config)S=sd.config;
+    if(gd&&gd.config&&gd.config.net)NET=gd.config.net;
+  }else{
+    C=JSON.parse(localStorage['ftl_'+S.id]||'{}');
+    const ls=localStorage['ftl_struct_'+S.id];if(ls)try{S=JSON.parse(ls)}catch(e){}
+    const ln=localStorage.ftl_net;if(ln)try{NET=JSON.parse(ln)}catch(e){}
+  }
+}catch(e){console.error(e)}render()})();
+})();
