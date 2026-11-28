@@ -1,10 +1,12 @@
 (()=>{
 const G=window.FTL,sb=(G.SUPABASE_URL&&window.supabase)?supabase.createClient(G.SUPABASE_URL,G.SUPABASE_KEY):null;
-const DEF_NET=[['ftl-international.html','FTL International'],['trade.html','FTL Trade'],['tech.html','FTL Tech'],['motors.html','FTL Motors'],['build.html','FTL Build'],['labs.html','FTL Labs']];
+const DEF_NET=[['/','FTL International'],['/trade','FTL Trade'],['/tech','FTL Tech'],['/motors','FTL Motors'],['/build','FTL Build'],['/labs','FTL Labs']];
+const normNetHref=h=>{if(!h)return h;let x=h.replace(/^\/+/,'').replace(/\.html$/,'');if(x==='ftl-international'||x==='')return'/';return'/'+x};
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 let S=window.SITE,NET=DEF_NET,C={},admin=false,CODE='',adPanel='edit',basket=JSON.parse(sessionStorage.getItem('b')||'[]');
 const ED=()=>document.body.classList.contains('edit');
 const E=(k,d,t='span')=>`<${t} data-k="${k}">${C[k]??d}</${t}>`;
+const EI=(k,d)=>{const v=C[k]??d;const isImg=typeof v==='string'&&/^https?:\/\//.test(v);return`<span class="eicon" data-k="${k}" data-efallback="${(typeof d==='string'?d:'🙂').replace(/"/g,'&quot;')}">${isImg?`<img src="${v}">`:v}</span>`};
 const lst=(id,d)=>{try{return JSON.parse(C['L.'+id])||d}catch(e){return d}};
 const card=(m,i)=>`<div class="cd tilt" data-cat="${m.c}" data-efallback="${(m.e||'🆕').replace(/"/g,'&quot;')}"><button class="del">Remove</button><div class="imgtools"><button class="imgbtn" type="button" title="Upload image">📷</button><button class="imgdel" type="button" title="Remove image, use emoji">🗑️</button></div><div class="em" data-f="e">${m.img?`<img src="${m.img}">`:m.e}</div><small data-f="c">${m.c}</small><h3 data-f="n">${m.n}</h3><div class="pr" data-f="p">${m.p}</div><button class="chip add">Add to enquiry</button></div>`;
 const SKEL={
@@ -21,8 +23,8 @@ bot:()=>({k:'bot',t:'FAQ bot',g:'How can I help?',qa:[['Sample question','Sample
 form:()=>({k:'form',t:'Contact',o:['General enquiry']})
 };
 const R={
-hero:(b,p)=>`<section class="hero"><canvas class="cv"></canvas><div><h1>${E(p+'h',b.h)}</h1>${E(p+'p',b.p,'p')}<a class="btn" href="#${b.go}">${E(p+'c',b.c)}</a></div><div class="bg">${E(p+'e',b.e)}</div></section>`,
-cards:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2><div class="grid">${b.i.map((x,i)=>`<div class="cd tilt"><div class="em">${E(p+i+'e',x[0])}</div><h3>${E(p+i+'t',x[1])}</h3>${E(p+i+'d',x[2],'p')}</div>`).join('')}</div></section>`,
+hero:(b,p)=>`<section class="hero"><canvas class="cv"></canvas><div><h1>${E(p+'h',b.h)}</h1>${E(p+'p',b.p,'p')}<a class="btn" href="#${b.go}">${E(p+'c',b.c)}</a></div><div class="bg icw"><div class="imgtools"><button class="eimgbtn" type="button" title="Upload image">📷</button><button class="eimgdel" type="button" title="Remove image, use emoji">🗑️</button></div>${EI(p+'e',b.e)}</div></section>`,
+cards:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2><div class="grid">${b.i.map((x,i)=>`<div class="cd tilt"><div class="em icw"><div class="imgtools"><button class="eimgbtn" type="button" title="Upload image">📷</button><button class="eimgdel" type="button" title="Remove image, use emoji">🗑️</button></div>${EI(p+i+'e',x[0])}</div><h3>${E(p+i+'t',x[1])}</h3>${E(p+i+'d',x[2],'p')}</div>`).join('')}</div></section>`,
 stats:(b,p)=>`<section class="blk"><div class="stats">${b.i.map((x,i)=>`<div class="stat"><b data-n="${x[0]}">0</b><div>${E(p+i,x[1])}</div></div>`).join('')}</div></section>`,
 steps:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2>${b.i.map((x,i)=>`<div class="stp"><h3>${E(p+i+'t',x[0])}</h3>${E(p+i+'d',x[1],'p')}</div>`).join('')}</section>`,
 faq:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2>${b.i.map((x,i)=>`<details><summary>${E(p+i+'q',x[0])}</summary>${E(p+i+'a',x[1],'p')}</details>`).join('')}</section>`,
@@ -225,6 +227,25 @@ function wire(){
     const card=b.closest('.cd'),em=$('[data-f=e]',card);
     if(em.querySelector('img'))em.textContent=card.dataset.efallback||'🆕';
   });
+  $$('.eimgbtn').forEach(b=>b.onclick=e=>{e.stopPropagation();e.preventDefault();
+    const wrap=b.closest('.icw'),icon=$('.eicon',wrap);
+    const input=document.createElement('input');input.type='file';input.accept='image/*';
+    input.onchange=async()=>{
+      const f=input.files[0];if(!f)return;
+      if(!sb)return alert('Supabase is not connected - cannot upload images right now.');
+      const ext=(f.name.split('.').pop()||'png').toLowerCase();
+      const path=`icons/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+      const{error:upErr}=await sb.storage.from('ftl-media').upload(path,f,{upsert:true,cacheControl:'3600'});
+      if(upErr)return alert('Upload failed: '+upErr.message);
+      const{data:pub}=sb.storage.from('ftl-media').getPublicUrl(path);
+      icon.innerHTML=`<img src="${pub.publicUrl}">`;
+    };
+    input.click();
+  });
+  $$('.eimgdel').forEach(b=>b.onclick=e=>{e.stopPropagation();e.preventDefault();
+    const wrap=b.closest('.icw'),icon=$('.eicon',wrap);
+    if(icon.querySelector('img'))icon.textContent=icon.dataset.efallback||'🙂';
+  });
   $$('[data-add]').forEach(b=>b.onclick=()=>{const g=$('.cat',b.parentNode);g.insertAdjacentHTML('beforeend',card({e:'🆕',c:'New',n:'New item',p:'Price on request'}));wire();setEdit(true)});
   $$('.calc').forEach(c=>c.oninput=()=>calc(c));
   $$('.q').forEach(b=>b.onclick=()=>{if(ED())return;const m=$('.msgs',b.closest('.chat')),a=b.nextElementSibling.textContent;m.insertAdjacentHTML('beforeend',`<div class="m u">${b.textContent}</div><div class="m b" id="ty">…</div>`);m.scrollTop=1e4;setTimeout(()=>{$('#ty').textContent=a;$('#ty').removeAttribute('id');m.scrollTop=1e4},700)});
@@ -276,7 +297,8 @@ function wire(){
     $('#unlockBtn').onclick=unlock;
     pinEl.onkeydown=e=>{if(e.key=='Enter')unlock()};
   }
-  $('#sv').onclick=async()=>{$$('[data-k]').forEach(e=>C[e.dataset.k]=e.textContent);
+  $('#sv').onclick=async()=>{$$('[data-k]').forEach(e=>{if(e.classList.contains('eicon'))return;C[e.dataset.k]=e.textContent});
+    $$('.eicon').forEach(e=>{const img=e.querySelector('img');C[e.dataset.k]=img?img.src:e.textContent});
     $$('.cat').forEach(g=>C['L.'+g.dataset.lid]=JSON.stringify($$('.cd',g).map(c=>{const f=k=>$(`[data-f=${k}]`,c).textContent;const emDiv=$('[data-f=e]',c);const imgTag=emDiv.querySelector('img');return{e:imgTag?(c.dataset.efallback||'🆕'):emDiv.textContent,img:imgTag?imgTag.src:'',c:f('c'),n:f('n'),p:f('p')}})));
     if(sb&&CODE){
       const{error}=await sb.rpc('save_content',{p_site:S.id,p_items:C,p_code:CODE});
@@ -314,5 +336,5 @@ addEventListener('hashchange',route);
     const ls=localStorage['ftl_struct_'+S.id];if(ls)try{S=JSON.parse(ls)}catch(e){}
     const ln=localStorage.ftl_net;if(ln)try{NET=JSON.parse(ln)}catch(e){}
   }
-}catch(e){console.error(e)}render()})();
+}catch(e){console.error(e)}NET=NET.map(n=>[normNetHref(n[0]),n[1],n[2]]);render()})();
 })();
