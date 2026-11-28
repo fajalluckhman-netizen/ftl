@@ -160,17 +160,29 @@ function panelEdit(){
 }
 const DIVCARD='border:1px solid #ffffff33;border-radius:14px;padding:16px;margin-bottom:14px;background:#ffffff0a';
 function divRow(d){
-  d=d||{ic:'🆕',t:'',code:'',d:'',it:[]};
+  d=d||{ic:'🆕',t:'',code:'',d:'',it:[],icImg:''};
+  const icSafe=(d.ic||'🆕').replace(/"/g,'&quot;');
+  const imgSafe=(d.icImg||'').replace(/"/g,'&quot;');
   return `<div class="divrow" style="${DIVCARD}">
+  <input type="hidden" class="di-ic" value="${icSafe}">
+  <input type="hidden" class="di-img" value="${imgSafe}">
   <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px">
-  <input class="di-ic" value="${d.ic||''}" placeholder="🆕" style="width:56px;text-align:center">
+  <div class="di-imgwrap" style="width:56px;height:56px;border-radius:10px;overflow:hidden;background:#ffffff14;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+  <img class="di-imgprev" src="${imgSafe}" style="width:100%;height:100%;object-fit:cover;${d.icImg?'':'display:none'}">
+  <span class="di-emojiprev" style="font-size:1.3rem;${d.icImg?'display:none':''}">${(d.ic||'🆕')}</span>
+  </div>
   <input class="di-t" value="${(d.t||'').replace(/"/g,'&quot;')}" placeholder="Division name" style="flex:1">
   <button class="delDiv" type="button" title="Remove this division" style="background:#ff7a59;border:none;color:#111;border-radius:8px;width:34px;height:34px;cursor:pointer;font-size:1rem">✕</button>
   </div>
-  <input class="di-code" value="${d.code||''}" placeholder="Activity code (e.g. 4690.97)" style="margin-bottom:10px">
+  <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+  <label class="btn g" style="padding:8px 14px;cursor:pointer;margin:0">Upload icon image<input type="file" accept="image/*" class="di-imgfile" style="display:none"></label>
+  <button class="di-imgclear" type="button" style="background:transparent;border:1px solid #ffffff44;color:var(--mut);border-radius:8px;padding:8px 14px;cursor:pointer;${d.icImg?'':'display:none'}">Remove image (use emoji)</button>
+  <span class="di-imgstatus" style="font-size:.8rem;color:var(--mut)"></span>
+  </div>
+  <input class="di-code" value="${(d.code||'').replace(/"/g,'&quot;')}" placeholder="Activity code (e.g. 4690.97)" style="margin-bottom:10px">
   <textarea class="di-d" rows="2" placeholder="Short description" style="margin-bottom:10px">${d.d||''}</textarea>
   <input class="di-it" value="${(d.it||[]).join(', ')}" placeholder="Items / services, separated by commas" style="margin-bottom:10px">
-  <input class="di-site" value="${d.site||''}" placeholder="Its own website file (e.g. trade.html) - leave blank for none">
+  <input class="di-site" value="${(d.site||'').replace(/"/g,'&quot;')}" placeholder="Its own website file (e.g. trade.html) - leave blank for none">
   </div>`;
 }
 function panelDiv(){
@@ -200,13 +212,49 @@ function fillAdPanel(){
       if(!confirm('Remove this division? It disappears from the home page, the Divisions tabs and the contact form.'))return;
       b.closest('.divrow').remove();
     });
-    $('#divadd').onclick=()=>{$('#divadd').insertAdjacentHTML('beforebegin',divRow());wireDel()};
+    const wireImg=()=>{
+      $$('.di-imgfile',el).forEach(inp=>{
+        if(inp._wired)return;inp._wired=true;
+        inp.onchange=async()=>{
+          const f=inp.files[0];if(!f)return;
+          const row=inp.closest('.divrow');
+          const status=$('.di-imgstatus',row);
+          if(!sb){return alert('Supabase is not connected - cannot upload images right now.')}
+          status.textContent='Uploading…';
+          const ext=(f.name.split('.').pop()||'png').toLowerCase();
+          const path=`division-icons/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+          const{error:upErr}=await sb.storage.from('ftl-media').upload(path,f,{upsert:true,cacheControl:'3600'});
+          if(upErr){status.textContent='';return alert('Upload failed: '+upErr.message)}
+          const{data:pub}=sb.storage.from('ftl-media').getPublicUrl(path);
+          $('.di-img',row).value=pub.publicUrl;
+          $('.di-imgprev',row).src=pub.publicUrl;
+          $('.di-imgprev',row).style.display='';
+          $('.di-emojiprev',row).style.display='none';
+          $('.di-imgclear',row).style.display='';
+          status.textContent='Uploaded ✓';
+          setTimeout(()=>{if(status)status.textContent=''},2500);
+        };
+      });
+      $$('.di-imgclear',el).forEach(btn=>{
+        if(btn._wired)return;btn._wired=true;
+        btn.onclick=()=>{
+          const row=btn.closest('.divrow');
+          $('.di-img',row).value='';
+          $('.di-imgprev',row).style.display='none';
+          $('.di-emojiprev',row).style.display='';
+          btn.style.display='none';
+        };
+      });
+    };
+    $('#divadd').onclick=()=>{$('#divadd').insertAdjacentHTML('beforebegin',divRow());wireDel();wireImg()};
     wireDel();
+    wireImg();
     $('#dtxsave').onclick=async()=>{
       const rows=$$('.divrow',el);
       if(!rows.length)return alert('Keep at least one division.');
       const parsed=rows.map(r=>({
         ic:$('.di-ic',r).value.trim()||'🆕',
+        icImg:$('.di-img',r).value.trim(),
         t:$('.di-t',r).value.trim()||'Untitled',
         code:$('.di-code',r).value.trim(),
         d:$('.di-d',r).value.trim(),
@@ -258,9 +306,9 @@ function render(){
   ${E('hero.p','FTL International buys, sells and builds across electronics, IT, vehicles and construction, with an online and AI arm tying it together.','p')}
   <div><a class="btn mag" href="#divisions">${E('hero.c1','See what we trade')}</a><a class="btn g mag" href="#contact">${E('hero.c2','Request a quote')}</a></div>
  </section>
- <div class="mq"><div>${Array(2).fill(DIV.map(d=>d.ic+' '+d.t).join(' &nbsp;•&nbsp; ')+' &nbsp;•&nbsp; ').join('')}</div></div>
+ <div class="mq"><div>${Array(2).fill(DIV.map(d=>divIconInline(d)+' '+d.t).join(' &nbsp;•&nbsp; ')+' &nbsp;•&nbsp; ').join('')}</div></div>
  <section class="hs" id="hs"><div class="st"><h2>${E('hs.t','Five engines. One company.')}</h2><div class="tr" id="tr">
-  ${DIV.map((d,i)=>`<div class="pc tilt" data-go="${i}"><div class="ic">${E('d'+i+'.ic',d.ic)}</div><div><h3>${E('d'+i+'.t',d.t)}</h3><p>${E('d'+i+'.d',d.d)}</p></div></div>`).join('')}
+  ${DIV.map((d,i)=>`<div class="pc tilt" data-go="${i}"><div class="ic">${divIconBig(d,i)}</div><div><h3>${E('d'+i+'.t',d.t)}</h3><p>${E('d'+i+'.d',d.d)}</p></div></div>`).join('')}
  </div></div></section>
  <section><div class="stats">
   ${[['5','Business activities',5],['24','Hour reply target',24],['1','Licence, one point of contact',1],['100','% inspected before handover',100]].map((s,i)=>`<div class="stat"><b data-n="${s[2]}">0</b><div>${E('st'+i,s[1])}</div></div>`).join('')}
@@ -272,12 +320,12 @@ function render(){
 </div>
 <div class="page" id="p-divisions"><section>
  <h1 style="font-size:clamp(2rem,5vw,4rem)">${E('dv.t','What we do')}</h1>
- <div class="tabs" role="tablist">${DIV.map((d,i)=>`<button class="tab" data-tab="${i}">${d.ic} ${E('d'+i+'.t',d.t)}</button>`).join('')}</div>
+ <div class="tabs" role="tablist">${DIV.map((d,i)=>`<button class="tab" data-tab="${i}">${divIconInline(d)} ${E('d'+i+'.t',d.t)}</button>`).join('')}</div>
  ${DIV.map((d,i)=>`<div class="dp" id="dp${i}"><div><h2>${E('d'+i+'.t',d.t)}</h2><span class="code">Activity code ${E('d'+i+'.code',d.code)}</span>${E('d'+i+'.d',d.d,'p')}
   ${d.site?`<a class="btn mag" href="${d.site}" style="margin:18px 0">Visit the ${d.t} website →</a>`:''}
   <p style="margin-top:18px;color:var(--mut)">${E('dv.hint','Tap an item to start a quote for it:')}</p>
   <div class="chips">${d.it.map((x,j)=>`<button class="chip mag" data-q="${i}|${j}">${E('d'+i+'.c'+j,x)}</button>`).join('')}</div></div>
-  <div class="big">${E('d'+i+'.ic',d.ic)}</div></div>`).join('')}
+  <div class="big">${divIconBig(d,i)}</div></div>`).join('')}
 </section></div>
 <div class="page" id="p-team"><section>
  <h1 style="font-size:clamp(2rem,5vw,4rem)">${E('tm.t','The people behind FTL')}</h1>${E('tm.p','Tap a card to flip it.','p')}
