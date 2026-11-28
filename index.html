@@ -73,7 +73,7 @@ section{padding:90px 5vw;position:relative}
 .tc.fl .ti{transform:rotateY(180deg)}
 .fa,.fb{position:absolute;inset:0;backface-visibility:hidden;border-radius:22px;padding:24px;display:flex;flex-direction:column;justify-content:flex-end;background:var(--bg2);border:1px solid #ffffff22}
 .fb{transform:rotateY(180deg);background:var(--ac2);color:var(--bg)}
-.av{font-size:4.5rem;margin-bottom:auto}
+.av{font-size:4.5rem;margin-bottom:auto}.av img{width:90px;height:90px;object-fit:cover;border-radius:50%;display:block}.imgdel{display:none;position:absolute;top:8px;left:8px;z-index:3;background:#222;color:#fff;border:1px solid #ffffff44;border-radius:8px;padding:4px 8px;cursor:pointer;font-size:.85rem}.edit .imgdel{display:block}
 .fa small{color:var(--ac)}
 form{display:grid;gap:16px;max-width:620px}
 input,select,textarea{width:100%;padding:14px;border-radius:10px;border:2px solid #ffffff33;background:var(--bg2);color:var(--ink);font:inherit}
@@ -299,7 +299,7 @@ function fillAdPanel(){
     };
   }
 }
-function teamHTML(){return team.map((m,i)=>`<div class="tc" style="position:relative"><button class="del" data-del="${i}">Remove</button><div class="ti"><div class="fa"><div class="av" data-f="e" data-img>${m.e}</div><small data-f="r">${m.r}</small><h3 data-f="n">${m.n}</h3></div><div class="fb"><p data-f="b">${m.b}</p></div></div></div>`).join('')}
+function teamHTML(){return team.map((m,i)=>`<div class="tc" style="position:relative"><button class="del" data-del="${i}">Remove</button><div class="ti"><div class="fa"><button class="imgdel" type="button" title="Remove image, use emoji" data-del-img="${i}">🗑️</button><div class="av" data-f="e" data-img data-efallback="${(m.e||'🙂').replace(/"/g,'&quot;')}">${m.img?`<img src="${m.img}">`:m.e}</div><small data-f="r">${m.r}</small><h3 data-f="n">${m.n}</h3></div><div class="fb"><p data-f="b">${m.b}</p></div></div></div>`).join('')}
 function render(){
   $('#nav').innerHTML=['home','divisions','team','contact'].map(p=>`<a href="#${p}" data-p="${p}">${E('nav.'+p,p[0].toUpperCase()+p.slice(1))}</a>`).join('');
   $('#app').innerHTML=`
@@ -410,13 +410,29 @@ let mx=-999,my=-999;
       for(let j=i+1;j<P.length;j++){const b=P[j],q=Math.hypot(a.x-b.x,a.y-b.y);if(q<110){x.strokeStyle=`rgba(46,196,182,${1-q/110})`;x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke()}}});
     requestAnimationFrame(f)})()})();
 /* ---------- admin ---------- */
-function pullTeam(){const cards=$$('.tc');if(cards.length)team=cards.map((c,i)=>{const g=k=>$(`[data-f="${k}"]`,c).textContent;return{n:g('n'),r:g('r'),e:g('e'),b:g('b')}})}
+function pullTeam(){const cards=$$('.tc');if(cards.length)team=cards.map((c,i)=>{const g=k=>$(`[data-f="${k}"]`,c).textContent;const av=$('[data-f="e"]',c);const img=av.querySelector('img');return{n:g('n'),r:g('r'),e:img?(av.dataset.efallback||'🙂'):av.textContent,img:img?img.src:'',b:g('b')}})}
 function setEdit(on,demo){document.body.classList.toggle('edit',on);$('#ab').style.display=on?'flex':'none';
   $$('[data-k],[data-f]').forEach(e=>e.contentEditable=on);
   if(on&&demo)alert('Demo mode: Supabase is not configured, so edits save in this browser only.')}
 $('#outB').onclick=()=>setEdit(false);
 $('#addT').onclick=()=>{pullTeam();team.push({n:'New Member',r:'Role',e:'🙂',b:'About this person.'});$('#tg').innerHTML=teamHTML();wire();setEdit(true)};
-$$('[data-img]').forEach(e=>e.onclick=()=>{});
+$$('[data-img]').forEach(e=>e.onclick=evt=>{
+  if(!document.body.classList.contains('edit'))return;
+  evt.stopPropagation();
+  const input=document.createElement('input');input.type='file';input.accept='image/*';
+  input.onchange=async()=>{
+    const f=input.files[0];if(!f)return;
+    if(!sb)return alert('Supabase is not connected - cannot upload images right now.');
+    const ext=(f.name.split('.').pop()||'png').toLowerCase();
+    const path=`team-avatars/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+    const{error:upErr}=await sb.storage.from('ftl-media').upload(path,f,{upsert:true,cacheControl:'3600'});
+    if(upErr)return alert('Upload failed: '+upErr.message);
+    const{data:pub}=sb.storage.from('ftl-media').getPublicUrl(path);
+    e.innerHTML=`<img src="${pub.publicUrl}">`;
+  };
+  input.click();
+});
+$$('[data-del-img]').forEach(b=>b.onclick=e=>{e.stopPropagation();const av=b.parentNode.querySelector('[data-f="e"]');if(av&&av.querySelector('img'))av.textContent=av.dataset.efallback||'🙂'});
 $('#saveB').onclick=async()=>{
   $$('[data-k]').forEach(e=>C[e.dataset.k]=e.textContent);pullTeam();C.team=JSON.stringify(team);
   if(sb&&CODE){const{error}=await sb.rpc('save_content',{p_site:'main',p_items:C,p_code:CODE});alert(error?error.message:'Saved to Supabase')}
