@@ -131,6 +131,7 @@ async function load(){
     const saved=JSON.parse(C.divisions||'null');
     DIV=(Array.isArray(saved)&&saved.length)?saved.map((d,i)=>({...( DEF_DIV.find(x=>x.t==d.t)||DEF_DIV[i]||{} ),...d})):DEF_DIV;
   }catch(e){DIV=DEF_DIV}
+  DIV=DIV.map(d=>({...d,site:d.site?('/'+d.site.replace(/^\/+/,'').replace(/\.html$/,'')):d.site}));
   if(C['theme.ac'])document.documentElement.style.setProperty('--ac',C['theme.ac']);
   if(C['theme.ac2'])document.documentElement.style.setProperty('--ac2',C['theme.ac2']);
   if(C['theme.bg'])document.documentElement.style.setProperty('--bg',C['theme.bg']);
