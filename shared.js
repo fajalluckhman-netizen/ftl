@@ -1,12 +1,12 @@
 (()=>{
 const G=window.FTL,sb=(G.SUPABASE_URL&&window.supabase)?supabase.createClient(G.SUPABASE_URL,G.SUPABASE_KEY):null;
-const DEF_NET=[['/','FTL International'],['/trade','FTL Trade'],['/tech','FTL Tech'],['/motors','FTL Motors'],['/build','FTL Build'],['/labs','FTL Labs']];
+const DEF_NET=[['ftl-international.html','FTL International'],['trade.html','FTL Trade'],['tech.html','FTL Tech'],['motors.html','FTL Motors'],['build.html','FTL Build'],['labs.html','FTL Labs']];
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 let S=window.SITE,NET=DEF_NET,C={},admin=false,CODE='',adPanel='edit',basket=JSON.parse(sessionStorage.getItem('b')||'[]');
 const ED=()=>document.body.classList.contains('edit');
 const E=(k,d,t='span')=>`<${t} data-k="${k}">${C[k]??d}</${t}>`;
 const lst=(id,d)=>{try{return JSON.parse(C['L.'+id])||d}catch(e){return d}};
-const card=(m,i)=>`<div class="cd tilt" data-cat="${m.c}"><button class="del">Remove</button><div class="em" data-f="e">${m.e}</div><small data-f="c">${m.c}</small><h3 data-f="n">${m.n}</h3><div class="pr" data-f="p">${m.p}</div><button class="chip add">Add to enquiry</button></div>`;
+const card=(m,i)=>`<div class="cd tilt" data-cat="${m.c}" data-efallback="${(m.e||'🆕').replace(/"/g,'&quot;')}"><button class="del">Remove</button><div class="imgtools"><button class="imgbtn" type="button" title="Upload image">📷</button><button class="imgdel" type="button" title="Remove image, use emoji">🗑️</button></div><div class="em" data-f="e">${m.img?`<img src="${m.img}">`:m.e}</div><small data-f="c">${m.c}</small><h3 data-f="n">${m.n}</h3><div class="pr" data-f="p">${m.p}</div><button class="chip add">Add to enquiry</button></div>`;
 const SKEL={
 hero:()=>({k:'hero',h:'New headline',p:'New supporting text.',c:'Call to action',go:(S.tabs[0]&&S.tabs[0].id)||'home',e:'✨'}),
 cards:()=>({k:'cards',t:'New section',i:[['🙂','Card one','Description.'],['⭐','Card two','Description.'],['🚀','Card three','Description.']]}),
@@ -206,6 +206,25 @@ function wire(){
   $$('.cat').forEach(g=>{cats(g);$('.srch',g.parentNode).oninput=()=>filt(g)});
   $$('.add').forEach(b=>b.onclick=()=>{if(ED())return;basket.push($('h3',b.parentNode).textContent);sessionStorage.b=JSON.stringify(basket);tray();b.textContent='Added ✓'});
   $$('.del').forEach(b=>b.onclick=e=>{e.stopPropagation();b.parentNode.remove()});
+  $$('.imgbtn').forEach(b=>b.onclick=e=>{e.stopPropagation();e.preventDefault();
+    const card=b.closest('.cd');
+    const input=document.createElement('input');input.type='file';input.accept='image/*';
+    input.onchange=async()=>{
+      const f=input.files[0];if(!f)return;
+      if(!sb)return alert('Supabase is not connected - cannot upload images right now.');
+      const ext=(f.name.split('.').pop()||'png').toLowerCase();
+      const path=`catalog-icons/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+      const{error:upErr}=await sb.storage.from('ftl-media').upload(path,f,{upsert:true,cacheControl:'3600'});
+      if(upErr)return alert('Upload failed: '+upErr.message);
+      const{data:pub}=sb.storage.from('ftl-media').getPublicUrl(path);
+      $('[data-f=e]',card).innerHTML=`<img src="${pub.publicUrl}">`;
+    };
+    input.click();
+  });
+  $$('.imgdel').forEach(b=>b.onclick=e=>{e.stopPropagation();e.preventDefault();
+    const card=b.closest('.cd'),em=$('[data-f=e]',card);
+    if(em.querySelector('img'))em.textContent=card.dataset.efallback||'🆕';
+  });
   $$('[data-add]').forEach(b=>b.onclick=()=>{const g=$('.cat',b.parentNode);g.insertAdjacentHTML('beforeend',card({e:'🆕',c:'New',n:'New item',p:'Price on request'}));wire();setEdit(true)});
   $$('.calc').forEach(c=>c.oninput=()=>calc(c));
   $$('.q').forEach(b=>b.onclick=()=>{if(ED())return;const m=$('.msgs',b.closest('.chat')),a=b.nextElementSibling.textContent;m.insertAdjacentHTML('beforeend',`<div class="m u">${b.textContent}</div><div class="m b" id="ty">…</div>`);m.scrollTop=1e4;setTimeout(()=>{$('#ty').textContent=a;$('#ty').removeAttribute('id');m.scrollTop=1e4},700)});
@@ -258,7 +277,7 @@ function wire(){
     pinEl.onkeydown=e=>{if(e.key=='Enter')unlock()};
   }
   $('#sv').onclick=async()=>{$$('[data-k]').forEach(e=>C[e.dataset.k]=e.textContent);
-    $$('.cat').forEach(g=>C['L.'+g.dataset.lid]=JSON.stringify($$('.cd',g).map(c=>{const f=k=>$(`[data-f=${k}]`,c).textContent;return{e:f('e'),c:f('c'),n:f('n'),p:f('p')}})));
+    $$('.cat').forEach(g=>C['L.'+g.dataset.lid]=JSON.stringify($$('.cd',g).map(c=>{const f=k=>$(`[data-f=${k}]`,c).textContent;const emDiv=$('[data-f=e]',c);const imgTag=emDiv.querySelector('img');return{e:imgTag?(c.dataset.efallback||'🆕'):emDiv.textContent,img:imgTag?imgTag.src:'',c:f('c'),n:f('n'),p:f('p')}})));
     if(sb&&CODE){
       const{error}=await sb.rpc('save_content',{p_site:S.id,p_items:C,p_code:CODE});
       alert(error?error.message:'Saved to Supabase');
