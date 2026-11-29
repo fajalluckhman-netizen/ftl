@@ -8,6 +8,8 @@ const ED=()=>document.body.classList.contains('edit');
 const E=(k,d,t='span')=>`<${t} data-k="${k}">${C[k]??d}</${t}>`;
 const EI=(k,d)=>{const v=C[k]??d;const isImg=typeof v==='string'&&/^https?:\/\//.test(v);return`<span class="eicon" data-k="${k}" data-efallback="${(typeof d==='string'?d:'🙂').replace(/"/g,'&quot;')}">${isImg?`<img src="${v}">`:v}</span>`};
 const lst=(id,d)=>{try{return JSON.parse(C['L.'+id])||d}catch(e){return d}};
+const eyebrow=p=>{const n=parseInt((p.split('.')[1]||'0'),10);return `<div class="eyebrow">${String(n+1).padStart(2,'0')}</div>`};
+const band=p=>{const n=parseInt((p.split('.')[1]||'0'),10);return n%2===1?'chband':''};
 const card=(m,i)=>`<div class="cd tilt rv" style="--i:${i%8}" data-cat="${m.c}" data-efallback="${(m.e||'🆕').replace(/"/g,'&quot;')}"><button class="del">Remove</button><div class="imgtools"><button class="imgbtn" type="button" title="Upload image">📷</button><button class="imgdel" type="button" title="Remove image, use emoji">🗑️</button></div><div class="em" data-f="e">${m.img?`<img src="${m.img}">`:m.e}</div><small data-f="c">${m.c}</small><h3 data-f="n">${m.n}</h3><div class="pr" data-f="p">${m.p}</div><button class="chip add">Add to enquiry</button></div>`;
 const SKEL={
 hero:()=>({k:'hero',h:'New headline',p:'New supporting text.',c:'Call to action',go:(S.tabs[0]&&S.tabs[0].id)||'home',e:'✨'}),
@@ -23,17 +25,17 @@ bot:()=>({k:'bot',t:'FAQ bot',g:'How can I help?',qa:[['Sample question','Sample
 form:()=>({k:'form',t:'Contact',o:['General enquiry']})
 };
 const R={
-hero:(b,p)=>`<section class="hero"><canvas class="cv"></canvas><div class="rv"><div class="kicker" data-kicker></div><h1>${E(p+'h',b.h)}</h1>${E(p+'p',b.p,'p')}<a class="btn mag" href="#${b.go}">${E(p+'c',b.c)}</a></div><div class="bg icw stagewrap" data-stagewrap><div class="stage s1 on"><div class="imgtools"><button class="eimgbtn" type="button" title="Upload stage 1 image">📷</button><button class="eimgdel" type="button" title="Remove image, use emoji">🗑️</button></div>${EI(p+'e',b.e)}</div><div class="stage s2"><div class="imgtools"><button class="eimgbtn" type="button" title="Upload stage 2 image">📷</button><button class="eimgdel" type="button" title="Remove image, use emoji">🗑️</button></div>${EI(p+'e2','✨')}</div><div class="stage s3"><div class="imgtools"><button class="eimgbtn" type="button" title="Upload stage 3 image">📷</button><button class="eimgdel" type="button" title="Remove image, use emoji">🗑️</button></div>${EI(p+'e3','✨')}</div></div></section>`,
-cards:(b,p)=>`<section class="blk"><h2 class="rv">${E(p+'t',b.t)}</h2><div class="grid">${b.i.map((x,i)=>`<div class="cd tilt rv" style="--i:${i}"><div class="em icw"><div class="imgtools"><button class="eimgbtn" type="button" title="Upload image">📷</button><button class="eimgdel" type="button" title="Remove image, use emoji">🗑️</button></div>${EI(p+i+'e',x[0])}</div><h3>${E(p+i+'t',x[1])}</h3>${E(p+i+'d',x[2],'p')}</div>`).join('')}</div></section>`,
-stats:(b,p)=>`<section class="blk"><div class="stats">${b.i.map((x,i)=>`<div class="stat rv" style="--i:${i}"><b data-n="${x[0]}">0</b><div>${E(p+i,x[1])}</div></div>`).join('')}</div></section>`,
-steps:(b,p)=>`<section class="blk"><h2 class="rv">${E(p+'t',b.t)}</h2><div class="tl2"><div class="tl2fill"></div>${b.i.map((x,i)=>`<div class="stp"><h3>${E(p+i+'t',x[0])}</h3>${E(p+i+'d',x[1],'p')}</div>`).join('')}</div></section>`,
-faq:(b,p)=>`<section class="blk"><h2 class="rv">${E(p+'t',b.t)}</h2>${b.i.map((x,i)=>`<details class="rv" style="--i:${i}"><summary>${E(p+i+'q',x[0])}</summary>${E(p+i+'a',x[1],'p')}</details>`).join('')}</section>`,
-quotes:(b,p)=>`<section class="blk"><h2 class="rv">${E(p+'t',b.t)}</h2>${b.i.map((x,i)=>`<blockquote class="qt rv">${E(p+i+'q',x[0])}<p style="color:var(--ac);margin-top:8px">${E(p+i+'w',x[1])}</p></blockquote>`).join('')}</section>`,
-text:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2>${E(p+'p',b.p,'p')}</section>`,
-catalog:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2><div class="fl"><input class="srch" placeholder="Search"><div class="cats"></div></div><div class="grid cat" data-lid="${p}">${lst(p,b.i).map(card).join('')}</div><button class="btn addi" data-add="${p}">+ Add item</button></section>`,
-calc:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2><div class="calc" data-fx="${encodeURIComponent(b.f)}"><div class="ci">${b.in.map(f=>`<label>${E(p+f[0]+'l',f[1])}<input type="number" data-v="${f[0]}" value="${f[2]}"></label>`).join('')}${(b.c||[]).map(f=>`<label>${E(p+f[0]+'l',f[1])}<b class="cst" data-c="${f[0]}" data-k="${p}${f[0]}v">${C[p+f[0]+'v']??f[2]}</b></label>`).join('')}</div><div class="co"><small>${E(p+'o',b.o)}</small><b class="res">0</b><span>${E(p+'u',b.u||'')}</span></div></div></section>`,
-bot:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2><div class="chat"><div class="msgs"><div class="m b">${E(p+'g',b.g)}</div></div><div class="qs">${b.qa.map((x,i)=>`<button class="chip q">${E(p+i+'q',x[0])}</button><span class="ans" data-k="${p}${i}a">${C[p+i+'a']??x[1]}</span>`).join('')}</div></div></section>`,
-form:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2><form class="cf"><input name="name" placeholder="Your name" required><input name="email" type="email" placeholder="Email" required><input name="phone" placeholder="Phone / WhatsApp"><select name="topic">${b.o.map(o=>`<option>${o}</option>`).join('')}</select><textarea name="message" rows="5" placeholder="What do you need? Quantities, budget, timeline." required></textarea><input name="_gotcha" style="display:none" tabindex="-1"><button class="btn" type="submit">${E(p+'b','Send message')}</button></form><div class="ok">${E(p+'ok','Thanks. We reply within one working day.')}</div><p style="margin-top:24px;color:var(--mut)">${E(p+'a','Office address, phone and email go here.')}</p></section>`};
+hero:(b,p)=>`<section class="hero"><canvas class="cv"></canvas><div class="rv"><div class="kicker" data-kicker></div><h1>${E(p+'h',b.h)}</h1>${E(p+'p',b.p,'p')}<a class="btn mag" href="#${b.go}">${E(p+'c',b.c)}</a></div><div class="bg icw stagewrap" data-stagewrap><div class="stage icw s1 on"><div class="imgtools"><button class="eimgbtn" type="button" title="Upload stage 1 image">📷</button><button class="eimgdel" type="button" title="Remove image, use emoji">🗑️</button></div>${EI(p+'e',b.e)}</div><div class="stage icw s2"><div class="imgtools"><button class="eimgbtn" type="button" title="Upload stage 2 image">📷</button><button class="eimgdel" type="button" title="Remove image, use emoji">🗑️</button></div>${EI(p+'e2','✨')}</div><div class="stage icw s3"><div class="imgtools"><button class="eimgbtn" type="button" title="Upload stage 3 image">📷</button><button class="eimgdel" type="button" title="Remove image, use emoji">🗑️</button></div>${EI(p+'e3','✨')}</div></div></section>`,
+cards:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2><div class="grid">${b.i.map((x,i)=>`<div class="cd tilt rv" style="--i:${i}"><div class="em icw"><div class="imgtools"><button class="eimgbtn" type="button" title="Upload image">📷</button><button class="eimgdel" type="button" title="Remove image, use emoji">🗑️</button></div>${EI(p+i+'e',x[0])}</div><h3>${E(p+i+'t',x[1])}</h3>${E(p+i+'d',x[2],'p')}</div>`).join('')}</div></section>`,
+stats:(b,p)=>`<section class="blk ${band(p)}"><div class="stats">${b.i.map((x,i)=>`<div class="stat rv" style="--i:${i}"><b data-n="${x[0]}">0</b><div>${E(p+i,x[1])}</div></div>`).join('')}</div></section>`,
+steps:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2><div class="tl2"><div class="tl2fill"></div>${b.i.map((x,i)=>`<div class="stp"><h3>${E(p+i+'t',x[0])}</h3>${E(p+i+'d',x[1],'p')}</div>`).join('')}</div></section>`,
+faq:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2>${b.i.map((x,i)=>`<details class="rv" style="--i:${i}"><summary>${E(p+i+'q',x[0])}</summary>${E(p+i+'a',x[1],'p')}</details>`).join('')}</section>`,
+quotes:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2>${b.i.map((x,i)=>`<blockquote class="qt rv">${E(p+i+'q',x[0])}<p style="color:var(--ac);margin-top:8px">${E(p+i+'w',x[1])}</p></blockquote>`).join('')}</section>`,
+text:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2>${E(p+'p',b.p,'p')}</section>`,
+catalog:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2><div class="fl"><input class="srch" placeholder="Search"><div class="cats"></div></div><div class="grid cat" data-lid="${p}">${lst(p,b.i).map(card).join('')}</div><button class="btn addi" data-add="${p}">+ Add item</button></section>`,
+calc:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2><div class="calc" data-fx="${encodeURIComponent(b.f)}"><div class="ci">${b.in.map(f=>`<label>${E(p+f[0]+'l',f[1])}<input type="number" data-v="${f[0]}" value="${f[2]}"></label>`).join('')}${(b.c||[]).map(f=>`<label>${E(p+f[0]+'l',f[1])}<b class="cst" data-c="${f[0]}" data-k="${p}${f[0]}v">${C[p+f[0]+'v']??f[2]}</b></label>`).join('')}</div><div class="co"><small>${E(p+'o',b.o)}</small><b class="res">0</b><span>${E(p+'u',b.u||'')}</span></div></div></section>`,
+bot:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2><div class="chat"><div class="msgs"><div class="m b">${E(p+'g',b.g)}</div></div><div class="qs">${b.qa.map((x,i)=>`<button class="chip q">${E(p+i+'q',x[0])}</button><span class="ans" data-k="${p}${i}a">${C[p+i+'a']??x[1]}</span>`).join('')}</div></div></section>`,
+form:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2><form class="cf"><input name="name" placeholder="Your name" required><input name="email" type="email" placeholder="Email" required><input name="phone" placeholder="Phone / WhatsApp"><select name="topic">${b.o.map(o=>`<option>${o}</option>`).join('')}</select><textarea name="message" rows="5" placeholder="What do you need? Quantities, budget, timeline." required></textarea><input name="_gotcha" style="display:none" tabindex="-1"><button class="btn" type="submit">${E(p+'b','Send message')}</button></form><div class="ok">${E(p+'ok','Thanks. We reply within one working day.')}</div><p style="margin-top:24px;color:var(--mut)">${E(p+'a','Office address, phone and email go here.')}</p></section>`};
 function netLinks(){return NET.filter(n=>n[2]!==false||ED()).map(n=>`<a href="${n[0]}"${n[2]===false?' style="opacity:.45"':''}>${n[1]}</a>`).join('')}
 function navLinks(){return S.tabs.map(t=>`<a href="#${t.id}" data-t="${t.id}">${E('nav.'+t.id,t.l)}</a>${ED()?`<button class="xt" data-rmtab="${t.id}" type="button" title="Delete tab">✕</button>`:''}`).join('')+(ED()?`<button class="addt" id="addtab" type="button">+ Tab</button>`:'')}
 const ADMIN_TABS=[['edit','Edit Page Content'],['struct','Page Structure'],['net','Network'],['leads','Leads'],['settings','Site Settings']];
@@ -164,11 +166,12 @@ function doRender(){
   const th=S.theme;for(const k in th)document.documentElement.style.setProperty('--'+k,C['th.'+k]??th[k]);
   if(localStorage.lt==1)document.body.classList.add('lt');
   document.title=S.name;
-  $('#root').innerHTML=`<div id="bar"></div>
+  $('#root').innerHTML=`<div id="bar"></div><div class="brandmark">✦</div>
   <div class="strip"><span>${E('ann',S.ann)}</span><span>${netLinks()}</span></div>
   <header><a class="logo" href="#${S.tabs[0].id}"><i>${E('mark',S.mark)}</i>${E('brand',S.name)}</a><nav>${navLinks()}<button id="th" title="Light or dark">◐</button></nav></header>
   ${S.tabs.map(t=>`<main class="pg" id="t-${t.id}">${ED()?`<div class="btoolbar"><button class="addb" data-tab="${t.id}" type="button">+ Add block</button></div>`:''}${t.b.map((b,i)=>ED()?`<div class="bwrap">${R[b.k](b,t.id+'.'+i+'.')}<button class="xb" data-tab="${t.id}" data-idx="${i}" type="button">✕ Remove this block (${b.k})</button></div>`:R[b.k](b,t.id+'.'+i+'.')).join('')}</main>`).join('')}
   <main class="pg" id="t-admin">${admin?adminDash():adminGate()}</main>
+  <section class="outro rv" data-big="${(S.mark||'✦')}"><div class="eyebrow">${S.name}</div><h2>${E('outro.h',OUTRO_COPY[S.id]||'Let\u2019s build what\u2019s next.')}</h2>${E('outro.p','Tell us what you need and we\u2019ll take it from there.','p')}<a class="btn mag" href="#${S.contact}">${E('outro.c','Get in touch')}</a></section>
   <footer class="rv"><div><h3>${E('f.n',S.name)}</h3>${E('f.t',S.tag,'p')}</div><div><b>${E('f.h','Our companies')}</b>${NET.filter(n=>n[2]!==false).map(n=>`<a href="${n[0]}">${n[1]}</a>`).join('')}</div><div><b>${E('f.h2','WhatsApp')}</b><span data-k="wa">${C.wa??'971500000000'}</span></div><small>${E('f.c','© FTL International. All rights reserved.')} &nbsp;<a href="#admin" id="adm">🔒 Admin</a></small></footer>
   <a id="tray" href="#${S.contact}"></a><a id="wa" href="#" target="_blank">WhatsApp</a><button id="top">↑</button>
   <div id="ab"><b>Editing</b><button id="sv">Save all</button><button id="ex">Exit</button></div>`;
@@ -204,6 +207,13 @@ async function saveStructure(isGlobal){
   }
   render();
 }
+const OUTRO_COPY={
+trade:'Ready to stock up?',
+tech:'Ready to deploy?',
+motors:'Ready for the road?',
+build:'Ready to break ground?',
+labs:'Ready to launch?'
+};
 const STAGE_COPY={
 trade:['Sourced globally, sold fast.','Unpacked and ready.','Ready to ship.'],
 tech:['Powering up.','Built node by node.','System ready.'],
@@ -362,6 +372,17 @@ function fx(c){const x=c.getContext('2d');let W,H,P;const rs=()=>{W=c.width=c.of
     else{a.x+=a.v-1.2;a.y+=Math.sin(a.x/60);if(a.x<0||a.x>W)a.x=Math.random()*W;x.globalAlpha=.8;x.fillRect(a.x,a.y,3,3);P.slice(i+1).forEach(b=>{const d=Math.hypot(a.x-b.x,a.y-b.y);if(d<110){x.globalAlpha=1-d/110;x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke()}})}});x.globalAlpha=1}requestAnimationFrame(f)})()}
 addEventListener('scroll',()=>{const h=document.documentElement;$('#bar').style.width=scrollY/(h.scrollHeight-innerHeight)*100+'%';$('#top').style.display=scrollY>600?'block':'none'},{passive:true});
 addEventListener('hashchange',route);
+function playIntro(){
+  if(sessionStorage.ftlIntro)return;
+  sessionStorage.ftlIntro='1';
+  const cur=document.createElement('div');
+  cur.className='curtain';
+  cur.innerHTML=`<span class="cmk">${(S.mark||'\u2726')}</span><b>${S.name||''}</b>`;
+  document.body.appendChild(cur);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>cur.classList.add('go')));
+  setTimeout(()=>{cur.classList.add('out');setTimeout(()=>cur.remove(),750)},900);
+}
+playIntro();
 (async()=>{try{
   if(sb){
     const[{data:cd},{data:sd},{data:gd}]=await Promise.all([
