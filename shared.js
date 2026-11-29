@@ -23,7 +23,7 @@ bot:()=>({k:'bot',t:'FAQ bot',g:'How can I help?',qa:[['Sample question','Sample
 form:()=>({k:'form',t:'Contact',o:['General enquiry']})
 };
 const R={
-hero:(b,p)=>`<section class="hero"><canvas class="cv"></canvas><div class="rv"><h1>${E(p+'h',b.h)}</h1>${E(p+'p',b.p,'p')}<a class="btn" href="#${b.go}">${E(p+'c',b.c)}</a></div><div class="bg icw"><div class="imgtools"><button class="eimgbtn" type="button" title="Upload image">📷</button><button class="eimgdel" type="button" title="Remove image, use emoji">🗑️</button></div>${EI(p+'e',b.e)}</div></section>`,
+hero:(b,p)=>`<section class="hero"><canvas class="cv"></canvas><div class="rv"><div class="kicker" data-kicker></div><h1>${E(p+'h',b.h)}</h1>${E(p+'p',b.p,'p')}<a class="btn mag" href="#${b.go}">${E(p+'c',b.c)}</a></div><div class="bg icw stagewrap" data-stagewrap><div class="stage s1 on"><div class="imgtools"><button class="eimgbtn" type="button" title="Upload stage 1 image">📷</button><button class="eimgdel" type="button" title="Remove image, use emoji">🗑️</button></div>${EI(p+'e',b.e)}</div><div class="stage s2"><div class="imgtools"><button class="eimgbtn" type="button" title="Upload stage 2 image">📷</button><button class="eimgdel" type="button" title="Remove image, use emoji">🗑️</button></div>${EI(p+'e2','✨')}</div><div class="stage s3"><div class="imgtools"><button class="eimgbtn" type="button" title="Upload stage 3 image">📷</button><button class="eimgdel" type="button" title="Remove image, use emoji">🗑️</button></div>${EI(p+'e3','✨')}</div></div></section>`,
 cards:(b,p)=>`<section class="blk"><h2 class="rv">${E(p+'t',b.t)}</h2><div class="grid">${b.i.map((x,i)=>`<div class="cd tilt rv" style="--i:${i}"><div class="em icw"><div class="imgtools"><button class="eimgbtn" type="button" title="Upload image">📷</button><button class="eimgdel" type="button" title="Remove image, use emoji">🗑️</button></div>${EI(p+i+'e',x[0])}</div><h3>${E(p+i+'t',x[1])}</h3>${E(p+i+'d',x[2],'p')}</div>`).join('')}</div></section>`,
 stats:(b,p)=>`<section class="blk"><div class="stats">${b.i.map((x,i)=>`<div class="stat rv" style="--i:${i}"><b data-n="${x[0]}">0</b><div>${E(p+i,x[1])}</div></div>`).join('')}</div></section>`,
 steps:(b,p)=>`<section class="blk"><h2 class="rv">${E(p+'t',b.t)}</h2><div class="tl2"><div class="tl2fill"></div>${b.i.map((x,i)=>`<div class="stp"><h3>${E(p+i+'t',x[0])}</h3>${E(p+i+'d',x[1],'p')}</div>`).join('')}</div></section>`,
@@ -169,7 +169,7 @@ function doRender(){
   <header><a class="logo" href="#${S.tabs[0].id}"><i>${E('mark',S.mark)}</i>${E('brand',S.name)}</a><nav>${navLinks()}<button id="th" title="Light or dark">◐</button></nav></header>
   ${S.tabs.map(t=>`<main class="pg" id="t-${t.id}">${ED()?`<div class="btoolbar"><button class="addb" data-tab="${t.id}" type="button">+ Add block</button></div>`:''}${t.b.map((b,i)=>ED()?`<div class="bwrap">${R[b.k](b,t.id+'.'+i+'.')}<button class="xb" data-tab="${t.id}" data-idx="${i}" type="button">✕ Remove this block (${b.k})</button></div>`:R[b.k](b,t.id+'.'+i+'.')).join('')}</main>`).join('')}
   <main class="pg" id="t-admin">${admin?adminDash():adminGate()}</main>
-  <footer><div><h3>${E('f.n',S.name)}</h3>${E('f.t',S.tag,'p')}</div><div><b>${E('f.h','Our companies')}</b>${NET.filter(n=>n[2]!==false).map(n=>`<a href="${n[0]}">${n[1]}</a>`).join('')}</div><div><b>${E('f.h2','WhatsApp')}</b><span data-k="wa">${C.wa??'971500000000'}</span></div><small>${E('f.c','© FTL International. All rights reserved.')} &nbsp;<a href="#admin" id="adm">🔒 Admin</a></small></footer>
+  <footer class="rv"><div><h3>${E('f.n',S.name)}</h3>${E('f.t',S.tag,'p')}</div><div><b>${E('f.h','Our companies')}</b>${NET.filter(n=>n[2]!==false).map(n=>`<a href="${n[0]}">${n[1]}</a>`).join('')}</div><div><b>${E('f.h2','WhatsApp')}</b><span data-k="wa">${C.wa??'971500000000'}</span></div><small>${E('f.c','© FTL International. All rights reserved.')} &nbsp;<a href="#admin" id="adm">🔒 Admin</a></small></footer>
   <a id="tray" href="#${S.contact}"></a><a id="wa" href="#" target="_blank">WhatsApp</a><button id="top">↑</button>
   <div id="ab"><b>Editing</b><button id="sv">Save all</button><button id="ex">Exit</button></div>`;
   wire();route();$$('.cv').forEach(fx);$$('.calc').forEach(calc);
@@ -204,6 +204,13 @@ async function saveStructure(isGlobal){
   }
   render();
 }
+const STAGE_COPY={
+trade:['Sourced globally, sold fast.','Unpacked and ready.','Ready to ship.'],
+tech:['Powering up.','Built node by node.','System ready.'],
+motors:['From blueprint…','…to the road.','Certified and ready.'],
+build:['Drawn on paper.','Taking shape.','Delivered on site.'],
+labs:['Writing the code.','Turning it into a storefront.','Live and selling.']
+};
 function wireScrollFx(){
   if(window.__ftlFxWired)return;window.__ftlFxWired=true;
   let raf=null;
@@ -215,18 +222,20 @@ function wireScrollFx(){
       tl.style.setProperty('--prog',(passed/Math.max(r.height,1)).toFixed(3));
     });
     const hero=$('.hero');
-    if(hero){
+    if(hero&&!ED()){
       const r=hero.getBoundingClientRect();
-      const frac=Math.min(1,Math.max(0,1-(r.top+r.height*0.3)/innerHeight));
-      const icon=$('.bg.icw',hero);
-      if(icon){
-        let t=`translateY(${(-frac*26).toFixed(1)}px)`;
-        if(S.id==='motors')t+=` rotate(${(frac*480).toFixed(1)}deg)`;
-        else if(S.id==='build')t+=` scale(${(1+frac*0.08).toFixed(3)}) translateY(${(-frac*10).toFixed(1)}px)`;
-        else if(S.id==='tech')t+=` scale(${(1+Math.sin(frac*8)*0.02).toFixed(3)}) rotate(${(Math.sin(frac*6)*4).toFixed(1)}deg)`;
-        else if(S.id==='labs')t+=` translateX(${(Math.sin(frac*6)*16).toFixed(1)}px) rotate(${(frac*22).toFixed(1)}deg)`;
-        else t+=` translateX(${(frac*22).toFixed(1)}px)`;
-        icon.style.transform=t;
+      const frac=Math.min(1,Math.max(0,1-(r.top+r.height*0.25)/innerHeight));
+      const wrap=$('.stagewrap',hero);
+      if(wrap){
+        wrap.style.transform=`translateY(${(-frac*22).toFixed(1)}px)`;
+        const stageN=frac<0.34?1:(frac<0.68?2:3);
+        $$('.stage',wrap).forEach((s,i)=>s.classList.toggle('on',i===stageN-1));
+        const kicker=$('[data-kicker]',hero);
+        if(kicker){
+          const lines=STAGE_COPY[S.id];
+          const copy=lines?lines[stageN-1]:'';
+          if(kicker.textContent!==copy)kicker.textContent=copy;
+        }
       }
     }
   };
@@ -237,7 +246,8 @@ function wireScrollFx(){
 function wire(){
   wireScrollFx();
   $$('.cat').forEach(g=>{cats(g);$('.srch',g.parentNode).oninput=()=>filt(g)});
-  $$('.add').forEach(b=>b.onclick=()=>{if(ED())return;basket.push($('h3',b.parentNode).textContent);sessionStorage.b=JSON.stringify(basket);tray();b.textContent='Added ✓'});
+  $$('.add').forEach(b=>b.onclick=()=>{if(ED())return;basket.push($('h3',b.parentNode).textContent);sessionStorage.b=JSON.stringify(basket);tray();b.textContent='Added ✓';b.classList.add('pop');setTimeout(()=>b.classList.remove('pop'),500)});
+  $$('.btn').forEach(b=>{if(!ED()){b.onmousemove=e=>{const r=b.getBoundingClientRect();b.style.transform=`translate(${(e.clientX-r.left-r.width/2)*.2}px,${(e.clientY-r.top-r.height/2)*.3}px)`};b.onmouseleave=()=>b.style.transform=''}});
   $$('.del').forEach(b=>b.onclick=e=>{e.stopPropagation();b.parentNode.remove()});
   $$('.imgbtn').forEach(b=>b.onclick=e=>{e.stopPropagation();e.preventDefault();
     const card=b.closest('.cd');
