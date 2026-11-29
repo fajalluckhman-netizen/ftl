@@ -49,7 +49,7 @@ section{padding:90px 5vw;position:relative}
 .tr{display:flex;gap:28px;padding:0 5vw;will-change:transform}
 .pc{flex:0 0 min(78vw,420px);height:380px;border-radius:24px;padding:30px;background:var(--bg2);border:1px solid #ffffff22;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;transition:.3s}
 .pc:hover{background:var(--ac);color:var(--bg)}.pc:hover p{color:var(--bg)}
-.pc .ic{font-size:3.4rem}.pc p{color:var(--mut);font-size:.95rem}
+.pc .ic{font-size:3.4rem;width:74px;height:74px;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}.pc .ic img{width:100%;height:100%;object-fit:cover;border-radius:16px}.pc p{color:var(--mut);font-size:.95rem}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px}
 .stat{padding:28px;border-left:4px solid var(--ac2)}.stat b{font:800 3rem var(--f1);color:var(--ac)}
 .tl{position:relative;max-width:760px;margin:40px auto;padding-left:50px}
@@ -61,7 +61,7 @@ section{padding:90px 5vw;position:relative}
 .tab{padding:10px 18px;border-radius:99px;border:2px solid #ffffff44;background:none;color:var(--ink);cursor:pointer;font:600 .95rem var(--f2)}
 .tab.on{background:var(--ac2);color:var(--bg);border-color:var(--ac2)}
 .dp{display:none;grid-template-columns:1fr 1fr;gap:40px;align-items:start}.dp.on{display:grid}
-.big{font-size:9rem;line-height:1;text-align:center;filter:drop-shadow(0 20px 30px #0008);animation:fl 5s ease-in-out infinite}
+.big{font-size:9rem;line-height:1;text-align:center;filter:drop-shadow(0 20px 30px #0008);animation:fl 5s ease-in-out infinite;width:100%;max-width:280px;aspect-ratio:1;margin:0 auto;display:flex;align-items:center;justify-content:center;overflow:hidden}.big img{width:100%;height:100%;object-fit:cover;border-radius:24px}
 @keyframes fl{50%{transform:translateY(-14px) rotate(3deg)}}
 .code{display:inline-block;background:#ffffff18;padding:2px 12px;border-radius:6px;font-weight:600;margin:12px 0}
 .chips{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0}
@@ -90,6 +90,11 @@ footer a{display:block;color:var(--mut)}footer small{grid-column:1/-1;color:var(
 .edit .del{display:block}
 @media(max-width:800px){.dp.on{grid-template-columns:1fr}.big{font-size:5rem}nav a{padding:5px 9px;font-size:.8rem}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.rv{opacity:0;transform:translateY(34px);transition:opacity .7s cubic-bezier(.2,.7,.3,1),transform .7s cubic-bezier(.2,.7,.3,1);transition-delay:calc(var(--i,0)*70ms)}
+.rv.in{opacity:1;transform:none}
+.stat.rv.in{animation:statpop .5s ease}
+@keyframes statpop{0%{transform:scale(.85)}60%{transform:scale(1.05)}100%{transform:scale(1)}}
+.tc.rv{transition:opacity .7s ease,transform .7s ease;transition-delay:calc(var(--i,0)*90ms)}
 </style>
 </head>
 <body>
@@ -113,11 +118,11 @@ const E=(k,d,t='span')=>`<${t} data-k="${k}">${C[k]??d}</${t}>`;
 const divIconInline=(d)=>d.icImg?`<img src="${d.icImg}" style="width:1em;height:1em;object-fit:cover;border-radius:4px;vertical-align:-2px">`:d.ic;
 const divIconBig=(d,i)=>d.icImg?`<img src="${d.icImg}" style="width:100%;height:100%;object-fit:cover;border-radius:16px">`:E('d'+i+'.ic',d.ic);
 const DEF_DIV=[
- {ic:'📱',t:'General Trading',code:'4690.97',d:'Everyday and premium goods sourced globally and moved fast: the products people actually search for.',it:['Electronics','Mobile phones','Watches','Accessories','General merchandise'],site:'/trade'},
- {ic:'💻',t:'IT Hardware & Software',code:'4651.69',d:'Laptops, servers and licences supplied in volume for offices, schools and start-ups.',it:['Laptops','Servers','Software licences','Networking gear','Bulk office fit-outs'],site:'/tech'},
- {ic:'🚗',t:'Used Cars',code:'4510.13',d:'Inspected pre-owned vehicles bought right and resold with clear history.',it:['Buy my car','Sell me a car','Export vehicles','Fleet disposal'],site:'/motors'},
- {ic:'🏗️',t:'Construction Materials',code:'4663.22',d:'Materials for contractors and developers, priced per project and delivered on schedule.',it:['Cement & steel','Tiles & finishes','Electrical supplies','Contractor accounts'],site:'/build'},
- {ic:'🤖',t:'AI, E-commerce & Consulting',code:'6209.24',d:'Online stores, AI automation and business consulting that put the other four divisions online.',it:['Build my online store','AI automation','Business consulting','IT consultancy'],site:'/labs'}];
+ {ic:'📱',t:'General Trading',code:'4690.97',d:'Everyday and premium goods sourced globally and moved fast: the products people actually search for.',it:['Electronics','Mobile phones','Watches','Accessories','General merchandise'],site:'trade.html'},
+ {ic:'💻',t:'IT Hardware & Software',code:'4651.69',d:'Laptops, servers and licences supplied in volume for offices, schools and start-ups.',it:['Laptops','Servers','Software licences','Networking gear','Bulk office fit-outs'],site:'tech.html'},
+ {ic:'🚗',t:'Used Cars',code:'4510.13',d:'Inspected pre-owned vehicles bought right and resold with clear history.',it:['Buy my car','Sell me a car','Export vehicles','Fleet disposal'],site:'motors.html'},
+ {ic:'🏗️',t:'Construction Materials',code:'4663.22',d:'Materials for contractors and developers, priced per project and delivered on schedule.',it:['Cement & steel','Tiles & finishes','Electrical supplies','Contractor accounts'],site:'build.html'},
+ {ic:'🤖',t:'AI, E-commerce & Consulting',code:'6209.24',d:'Online stores, AI automation and business consulting that put the other four divisions online.',it:['Build my online store','AI automation','Business consulting','IT consultancy'],site:'labs.html'}];
 let DIV=DEF_DIV;
 const STEPS=[['Tell us what you need','Pick a division or send a brief. We reply within one working day.'],['We source and quote','Suppliers are compared and you get one clear price.'],['Inspect and approve','Goods, cars or software are checked before anything moves.'],['Delivery and support','We ship, install or hand over, then stay for after-sales.']];
 const DT=[{n:'Founder Name',r:'Co-founder & CEO',e:'🧑‍💼',b:'Add a short story about this person.'},{n:'Founder Name',r:'Co-founder & Operations',e:'👩‍💼',b:'Add a short story about this person.'},{n:'Team Member',r:'Sales Lead',e:'🧑‍💻',b:'Add a short story about this person.'},{n:'Team Member',r:'Procurement',e:'🧑‍🔧',b:'Add a short story about this person.'}];
@@ -299,7 +304,7 @@ function fillAdPanel(){
     };
   }
 }
-function teamHTML(){return team.map((m,i)=>`<div class="tc" style="position:relative"><button class="del" data-del="${i}">Remove</button><div class="ti"><div class="fa"><button class="imgdel" type="button" title="Remove image, use emoji" data-del-img="${i}">🗑️</button><div class="av" data-f="e" data-img data-efallback="${(m.e||'🙂').replace(/"/g,'&quot;')}">${m.img?`<img src="${m.img}">`:m.e}</div><small data-f="r">${m.r}</small><h3 data-f="n">${m.n}</h3></div><div class="fb"><p data-f="b">${m.b}</p></div></div></div>`).join('')}
+function teamHTML(){return team.map((m,i)=>`<div class="tc rv" style="position:relative;--i:${i}"><button class="del" data-del="${i}">Remove</button><div class="ti"><div class="fa"><button class="imgdel" type="button" title="Remove image, use emoji" data-del-img="${i}">🗑️</button><div class="av" data-f="e" data-img data-efallback="${(m.e||'🙂').replace(/"/g,'&quot;')}">${m.img?`<img src="${m.img}">`:m.e}</div><small data-f="r">${m.r}</small><h3 data-f="n">${m.n}</h3></div><div class="fb"><p data-f="b">${m.b}</p></div></div></div>`).join('')}
 function render(){
   $('#nav').innerHTML=['home','divisions','team','contact'].map(p=>`<a href="#${p}" data-p="${p}">${E('nav.'+p,p[0].toUpperCase()+p.slice(1))}</a>`).join('');
   $('#app').innerHTML=`
@@ -311,10 +316,10 @@ function render(){
  </section>
  <div class="mq"><div>${Array(2).fill(DIV.map(d=>divIconInline(d)+' '+d.t).join(' &nbsp;•&nbsp; ')+' &nbsp;•&nbsp; ').join('')}</div></div>
  <section class="hs" id="hs"><div class="st"><h2>${E('hs.t','Five engines. One company.')}</h2><div class="tr" id="tr">
-  ${DIV.map((d,i)=>`<div class="pc tilt" data-go="${i}"><div class="ic">${divIconBig(d,i)}</div><div><h3>${E('d'+i+'.t',d.t)}</h3><p>${E('d'+i+'.d',d.d)}</p></div></div>`).join('')}
+  ${DIV.map((d,i)=>`<div class="pc tilt rv" style="--i:${i}" data-go="${i}"><div class="ic">${divIconBig(d,i)}</div><div><h3>${E('d'+i+'.t',d.t)}</h3><p>${E('d'+i+'.d',d.d)}</p></div></div>`).join('')}
  </div></div></section>
  <section><div class="stats">
-  ${[['5','Business activities',5],['24','Hour reply target',24],['1','Licence, one point of contact',1],['100','% inspected before handover',100]].map((s,i)=>`<div class="stat"><b data-n="${s[2]}">0</b><div>${E('st'+i,s[1])}</div></div>`).join('')}
+  ${[['5','Business activities',5],['24','Hour reply target',24],['1','Licence, one point of contact',1],['100','% inspected before handover',100]].map((s,i)=>`<div class="stat rv" style="--i:${i}"><b data-n="${s[2]}">0</b><div>${E('st'+i,s[1])}</div></div>`).join('')}
  </div></section>
  <section><h2 style="text-align:center">${E('pr.t','How an order moves')}</h2>
   <div class="tl"><div id="tlf"></div>${STEPS.map((s,i)=>`<div class="stp"><h3>${E('pr'+i+'.t',s[0])}</h3>${E('pr'+i+'.d',s[1],'p')}</div>`).join('')}</div>
@@ -391,7 +396,7 @@ function wire(){
   if((location.hash||'').slice(1)=='admin')fillAdPanel();
 }
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');if(e.target.dataset.n&&!e.target.done){e.target.done=1;const t=+e.target.dataset.n;let n=0;const s=setInterval(()=>{n+=Math.ceil(t/40);if(n>=t){n=t;clearInterval(s)}e.target.textContent=n},30)}}}));
-function scan(){$$('.stp,[data-n]').forEach(e=>io.observe(e))}
+function scan(){$$('.stp,[data-n],.rv').forEach(e=>io.observe(e))}
 /* scroll-driven: progress bar, pinned horizontal track, timeline fill */
 addEventListener('scroll',()=>{
   const h=document.documentElement;$('#bar').style.width=(scrollY/(h.scrollHeight-innerHeight)*100)+'%';

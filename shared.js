@@ -8,7 +8,7 @@ const ED=()=>document.body.classList.contains('edit');
 const E=(k,d,t='span')=>`<${t} data-k="${k}">${C[k]??d}</${t}>`;
 const EI=(k,d)=>{const v=C[k]??d;const isImg=typeof v==='string'&&/^https?:\/\//.test(v);return`<span class="eicon" data-k="${k}" data-efallback="${(typeof d==='string'?d:'🙂').replace(/"/g,'&quot;')}">${isImg?`<img src="${v}">`:v}</span>`};
 const lst=(id,d)=>{try{return JSON.parse(C['L.'+id])||d}catch(e){return d}};
-const card=(m,i)=>`<div class="cd tilt" data-cat="${m.c}" data-efallback="${(m.e||'🆕').replace(/"/g,'&quot;')}"><button class="del">Remove</button><div class="imgtools"><button class="imgbtn" type="button" title="Upload image">📷</button><button class="imgdel" type="button" title="Remove image, use emoji">🗑️</button></div><div class="em" data-f="e">${m.img?`<img src="${m.img}">`:m.e}</div><small data-f="c">${m.c}</small><h3 data-f="n">${m.n}</h3><div class="pr" data-f="p">${m.p}</div><button class="chip add">Add to enquiry</button></div>`;
+const card=(m,i)=>`<div class="cd tilt rv" style="--i:${i%8}" data-cat="${m.c}" data-efallback="${(m.e||'🆕').replace(/"/g,'&quot;')}"><button class="del">Remove</button><div class="imgtools"><button class="imgbtn" type="button" title="Upload image">📷</button><button class="imgdel" type="button" title="Remove image, use emoji">🗑️</button></div><div class="em" data-f="e">${m.img?`<img src="${m.img}">`:m.e}</div><small data-f="c">${m.c}</small><h3 data-f="n">${m.n}</h3><div class="pr" data-f="p">${m.p}</div><button class="chip add">Add to enquiry</button></div>`;
 const SKEL={
 hero:()=>({k:'hero',h:'New headline',p:'New supporting text.',c:'Call to action',go:(S.tabs[0]&&S.tabs[0].id)||'home',e:'✨'}),
 cards:()=>({k:'cards',t:'New section',i:[['🙂','Card one','Description.'],['⭐','Card two','Description.'],['🚀','Card three','Description.']]}),
@@ -23,12 +23,12 @@ bot:()=>({k:'bot',t:'FAQ bot',g:'How can I help?',qa:[['Sample question','Sample
 form:()=>({k:'form',t:'Contact',o:['General enquiry']})
 };
 const R={
-hero:(b,p)=>`<section class="hero"><canvas class="cv"></canvas><div><h1>${E(p+'h',b.h)}</h1>${E(p+'p',b.p,'p')}<a class="btn" href="#${b.go}">${E(p+'c',b.c)}</a></div><div class="bg icw"><div class="imgtools"><button class="eimgbtn" type="button" title="Upload image">📷</button><button class="eimgdel" type="button" title="Remove image, use emoji">🗑️</button></div>${EI(p+'e',b.e)}</div></section>`,
-cards:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2><div class="grid">${b.i.map((x,i)=>`<div class="cd tilt"><div class="em icw"><div class="imgtools"><button class="eimgbtn" type="button" title="Upload image">📷</button><button class="eimgdel" type="button" title="Remove image, use emoji">🗑️</button></div>${EI(p+i+'e',x[0])}</div><h3>${E(p+i+'t',x[1])}</h3>${E(p+i+'d',x[2],'p')}</div>`).join('')}</div></section>`,
-stats:(b,p)=>`<section class="blk"><div class="stats">${b.i.map((x,i)=>`<div class="stat"><b data-n="${x[0]}">0</b><div>${E(p+i,x[1])}</div></div>`).join('')}</div></section>`,
-steps:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2>${b.i.map((x,i)=>`<div class="stp"><h3>${E(p+i+'t',x[0])}</h3>${E(p+i+'d',x[1],'p')}</div>`).join('')}</section>`,
-faq:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2>${b.i.map((x,i)=>`<details><summary>${E(p+i+'q',x[0])}</summary>${E(p+i+'a',x[1],'p')}</details>`).join('')}</section>`,
-quotes:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2>${b.i.map((x,i)=>`<blockquote class="qt">${E(p+i+'q',x[0])}<p style="color:var(--ac);margin-top:8px">${E(p+i+'w',x[1])}</p></blockquote>`).join('')}</section>`,
+hero:(b,p)=>`<section class="hero"><canvas class="cv"></canvas><div class="rv"><h1>${E(p+'h',b.h)}</h1>${E(p+'p',b.p,'p')}<a class="btn" href="#${b.go}">${E(p+'c',b.c)}</a></div><div class="bg icw"><div class="imgtools"><button class="eimgbtn" type="button" title="Upload image">📷</button><button class="eimgdel" type="button" title="Remove image, use emoji">🗑️</button></div>${EI(p+'e',b.e)}</div></section>`,
+cards:(b,p)=>`<section class="blk"><h2 class="rv">${E(p+'t',b.t)}</h2><div class="grid">${b.i.map((x,i)=>`<div class="cd tilt rv" style="--i:${i}"><div class="em icw"><div class="imgtools"><button class="eimgbtn" type="button" title="Upload image">📷</button><button class="eimgdel" type="button" title="Remove image, use emoji">🗑️</button></div>${EI(p+i+'e',x[0])}</div><h3>${E(p+i+'t',x[1])}</h3>${E(p+i+'d',x[2],'p')}</div>`).join('')}</div></section>`,
+stats:(b,p)=>`<section class="blk"><div class="stats">${b.i.map((x,i)=>`<div class="stat rv" style="--i:${i}"><b data-n="${x[0]}">0</b><div>${E(p+i,x[1])}</div></div>`).join('')}</div></section>`,
+steps:(b,p)=>`<section class="blk"><h2 class="rv">${E(p+'t',b.t)}</h2><div class="tl2"><div class="tl2fill"></div>${b.i.map((x,i)=>`<div class="stp"><h3>${E(p+i+'t',x[0])}</h3>${E(p+i+'d',x[1],'p')}</div>`).join('')}</div></section>`,
+faq:(b,p)=>`<section class="blk"><h2 class="rv">${E(p+'t',b.t)}</h2>${b.i.map((x,i)=>`<details class="rv" style="--i:${i}"><summary>${E(p+i+'q',x[0])}</summary>${E(p+i+'a',x[1],'p')}</details>`).join('')}</section>`,
+quotes:(b,p)=>`<section class="blk"><h2 class="rv">${E(p+'t',b.t)}</h2>${b.i.map((x,i)=>`<blockquote class="qt rv">${E(p+i+'q',x[0])}<p style="color:var(--ac);margin-top:8px">${E(p+i+'w',x[1])}</p></blockquote>`).join('')}</section>`,
 text:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2>${E(p+'p',b.p,'p')}</section>`,
 catalog:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2><div class="fl"><input class="srch" placeholder="Search"><div class="cats"></div></div><div class="grid cat" data-lid="${p}">${lst(p,b.i).map(card).join('')}</div><button class="btn addi" data-add="${p}">+ Add item</button></section>`,
 calc:(b,p)=>`<section class="blk"><h2>${E(p+'t',b.t)}</h2><div class="calc" data-fx="${encodeURIComponent(b.f)}"><div class="ci">${b.in.map(f=>`<label>${E(p+f[0]+'l',f[1])}<input type="number" data-v="${f[0]}" value="${f[2]}"></label>`).join('')}${(b.c||[]).map(f=>`<label>${E(p+f[0]+'l',f[1])}<b class="cst" data-c="${f[0]}" data-k="${p}${f[0]}v">${C[p+f[0]+'v']??f[2]}</b></label>`).join('')}</div><div class="co"><small>${E(p+'o',b.o)}</small><b class="res">0</b><span>${E(p+'u',b.u||'')}</span></div></div></section>`,
@@ -185,7 +185,7 @@ function tray(){const t=$('#tray');t.style.display=basket.length?'block':'none';
 function route(){const h=(location.hash||'#'+S.tabs[0].id).slice(1),p=$('#t-'+h)?h:S.tabs[0].id;
   $$('.pg').forEach(e=>e.classList.toggle('on',e.id=='t-'+p));$$('nav a').forEach(a=>a.classList.toggle('on',a.dataset.t==p));scrollTo(0,0);
   if(p==S.contact){const m=$('textarea');if(m&&basket.length&&!m.value)m.value='I would like a quote for: '+basket.join(', ')+'.\n'}
-  $$('.stp,[data-n]').forEach(e=>io.observe(e))}
+  $$('.stp,[data-n],.rv').forEach(e=>io.observe(e))}
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;e.target.classList.add('in');if(e.target.dataset.n&&!e.target.d){e.target.d=1;const t=+e.target.dataset.n;let n=0;const s=setInterval(()=>{n+=Math.ceil(t/40);if(n>=t){n=t;clearInterval(s)}e.target.textContent=n},30)}}));
 function filt(g){const q=$('.srch',g.parentNode).value.toLowerCase(),a=$('.cats .on',g.parentNode)?.dataset.c||'';$$('.cd',g).forEach(c=>c.style.display=(!a||c.dataset.cat==a)&&c.textContent.toLowerCase().includes(q)?'':'none')}
 function cats(g){const cs=[...new Set($$('.cd',g).map(c=>c.dataset.cat))],w=$('.cats',g.parentNode);w.innerHTML=`<button class="chip on" data-c="">All</button>`+cs.map(c=>`<button class="chip" data-c="${c}">${c}</button>`).join('');$$('.chip',w).forEach(b=>b.onclick=()=>{$$('.chip',w).forEach(x=>x.classList.remove('on'));b.classList.add('on');filt(g)})}
@@ -204,7 +204,38 @@ async function saveStructure(isGlobal){
   }
   render();
 }
+function wireScrollFx(){
+  if(window.__ftlFxWired)return;window.__ftlFxWired=true;
+  let raf=null;
+  const tick=()=>{
+    raf=null;
+    $$('.tl2').forEach(tl=>{
+      const r=tl.getBoundingClientRect(),vh=innerHeight;
+      const passed=Math.min(Math.max(vh*0.78-r.top,0),Math.max(r.height,1));
+      tl.style.setProperty('--prog',(passed/Math.max(r.height,1)).toFixed(3));
+    });
+    const hero=$('.hero');
+    if(hero){
+      const r=hero.getBoundingClientRect();
+      const frac=Math.min(1,Math.max(0,1-(r.top+r.height*0.3)/innerHeight));
+      const icon=$('.bg.icw',hero);
+      if(icon){
+        let t=`translateY(${(-frac*26).toFixed(1)}px)`;
+        if(S.id==='motors')t+=` rotate(${(frac*480).toFixed(1)}deg)`;
+        else if(S.id==='build')t+=` scale(${(1+frac*0.08).toFixed(3)}) translateY(${(-frac*10).toFixed(1)}px)`;
+        else if(S.id==='tech')t+=` scale(${(1+Math.sin(frac*8)*0.02).toFixed(3)}) rotate(${(Math.sin(frac*6)*4).toFixed(1)}deg)`;
+        else if(S.id==='labs')t+=` translateX(${(Math.sin(frac*6)*16).toFixed(1)}px) rotate(${(frac*22).toFixed(1)}deg)`;
+        else t+=` translateX(${(frac*22).toFixed(1)}px)`;
+        icon.style.transform=t;
+      }
+    }
+  };
+  addEventListener('scroll',()=>{if(!raf)raf=requestAnimationFrame(tick)},{passive:true});
+  addEventListener('resize',()=>{if(!raf)raf=requestAnimationFrame(tick)});
+  tick();
+}
 function wire(){
+  wireScrollFx();
   $$('.cat').forEach(g=>{cats(g);$('.srch',g.parentNode).oninput=()=>filt(g)});
   $$('.add').forEach(b=>b.onclick=()=>{if(ED())return;basket.push($('h3',b.parentNode).textContent);sessionStorage.b=JSON.stringify(basket);tray();b.textContent='Added ✓'});
   $$('.del').forEach(b=>b.onclick=e=>{e.stopPropagation();b.parentNode.remove()});
