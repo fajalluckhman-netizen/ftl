@@ -10,6 +10,27 @@ const EI=(k,d)=>{const v=C[k]??d;const isImg=typeof v==='string'&&/^https?:\/\//
 const lst=(id,d)=>{try{return JSON.parse(C['L.'+id])||d}catch(e){return d}};
 const eyebrow=p=>{const n=parseInt((p.split('.')[1]||'0'),10);return `<div class="eyebrow">${String(n+1).padStart(2,'0')}</div>`};
 const band=p=>{const n=parseInt((p.split('.')[1]||'0'),10);return n%2===1?'chband':''};
+function hexToHsl(hex){hex=(hex||'#000000').replace('#','');if(hex.length===3)hex=hex.split('').map(c=>c+c).join('');const r=parseInt(hex.slice(0,2),16)/255,g=parseInt(hex.slice(2,4),16)/255,b=parseInt(hex.slice(4,6),16)/255;const max=Math.max(r,g,b),min=Math.min(r,g,b);let h=0,s=0;const l=(max+min)/2;if(max!==min){const d=max-min;s=l>0.5?d/(2-max-min):d/(max+min);switch(max){case r:h=(g-b)/d+(g<b?6:0);break;case g:h=(b-r)/d+2;break;default:h=(r-g)/d+4}h/=6}return[h,s,l]}
+function hslToHex(h,s,l){let r,g,b;if(s===0){r=g=b=l}else{const hue2rgb=(p,q,t)=>{if(t<0)t+=1;if(t>1)t-=1;if(t<1/6)return p+(q-p)*6*t;if(t<1/2)return q;if(t<2/3)return p+(q-p)*(2/3-t)*6;return p};const q=l<0.5?l*(1+s):l+s-l*s,p=2*l-q;r=hue2rgb(p,q,h+1/3);g=hue2rgb(p,q,h);b=hue2rgb(p,q,h-1/3)}const toHex=x=>Math.round(Math.max(0,Math.min(1,x))*255).toString(16).padStart(2,'0');return'#'+toHex(r)+toHex(g)+toHex(b)}
+function tint(hex,o){const[h,s]=hexToHsl(hex);let ns=s;if(o.sMax!=null)ns=Math.min(ns,o.sMax);if(o.sMin!=null)ns=Math.max(ns,o.sMin);return hslToHex(h,ns,o.l)}
+function darkenIfLight(hex){const[h,s,l]=hexToHsl(hex);return l>0.55?hslToHex(h,Math.max(s,0.45),0.40):hex}
+function applyDarkTheme(){const th=S.theme;for(const k in th)document.documentElement.style.setProperty('--'+k,C['th.'+k]??th[k])}
+function applyLightVariant(){const dv=k=>getComputedStyle(document.documentElement).getPropertyValue('--'+k).trim()||'#000000';const bg=dv('bg'),bg2=dv('bg2'),ac=dv('ac'),ac2=dv('ac2');const rt=document.documentElement.style;rt.setProperty('--bg',tint(bg,{l:.96,sMax:.35}));rt.setProperty('--bg2',tint(bg2,{l:.99,sMax:.18}));rt.setProperty('--ink',tint(bg,{l:.14,sMax:.30}));rt.setProperty('--mut',tint(bg,{l:.42,sMax:.18}));rt.setProperty('--ac',darkenIfLight(ac));rt.setProperty('--ac2',darkenIfLight(ac2))}
+function resetThemeVars(){document.documentElement.style.removeProperty('--ink');document.documentElement.style.removeProperty('--mut');applyDarkTheme()}
+const famName=v=>{const m=/^['"]?([^'",]+)/.exec(v||'');return m?m[1]:''};
+function loadGFont(fam){if(!fam)return;const id='gf-'+fam.replace(/\s+/g,'-');if(document.getElementById(id))return;const l=document.createElement('link');l.id=id;l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+encodeURIComponent(fam).replace(/%20/g,'+')+':wght@400;500;600;700;800&display=swap';document.head.appendChild(l)}
+function applyFonts(){const dv=k=>getComputedStyle(document.documentElement).getPropertyValue('--'+k).trim();loadGFont(famName(dv('f1')));loadGFont(famName(dv('f2')))}
+function heroKeyPrefix(){for(const t of S.tabs)for(let i=0;i<t.b.length;i++)if(t.b[i].k==='hero')return t.id+'.'+i+'.';return null}
+async function persistContent(msg){if(sb&&CODE){const{error}=await sb.rpc('save_content',{p_site:S.id,p_items:C,p_code:CODE});if(msg)alert(error?error.message:msg)}else if(sb){if(msg)alert('Enter the admin code again (session expired).')}else{localStorage['ftl_'+S.id]=JSON.stringify(C);if(msg)alert(msg+' (saved in this browser - demo mode)')}}
+const FONT_HEAD_OPTS=[['Sora','Sora — modern & clean'],['Space Grotesk','Space Grotesk — technical'],['Plus Jakarta Sans','Plus Jakarta Sans — friendly professional'],['Outfit','Outfit — minimal geometric'],['Archivo','Archivo — strong & structural'],['Oswald','Oswald — bold condensed'],['Lexend','Lexend — clear & confident'],['Libre Franklin','Libre Franklin — editorial'],['DM Sans','DM Sans — neutral professional'],['Fraunces','Fraunces — elegant serif']];
+const FONT_BODY_OPTS=[['Inter','Inter'],['Manrope','Manrope'],['Plus Jakarta Sans','Plus Jakarta Sans'],['Public Sans','Public Sans'],['DM Sans','DM Sans']];
+const OUTRO_COPY={
+trade:'Ready to stock up?',
+tech:'Ready to deploy?',
+motors:'Ready for the road?',
+build:'Ready to break ground?',
+labs:'Ready to launch?'
+};
 const card=(m,i)=>`<div class="cd tilt rv" style="--i:${i%8}" data-cat="${m.c}" data-efallback="${(m.e||'🆕').replace(/"/g,'&quot;')}"><button class="del">Remove</button><div class="imgtools"><button class="imgbtn" type="button" title="Upload image">📷</button><button class="imgdel" type="button" title="Remove image, use emoji">🗑️</button></div><div class="em" data-f="e">${m.img?`<img src="${m.img}">`:m.e}</div><small data-f="c">${m.c}</small><h3 data-f="n">${m.n}</h3><div class="pr" data-f="p">${m.p}</div><button class="chip add">Add to enquiry</button></div>`;
 const SKEL={
 hero:()=>({k:'hero',h:'New headline',p:'New supporting text.',c:'Call to action',go:(S.tabs[0]&&S.tabs[0].id)||'home',e:'✨'}),
@@ -38,7 +59,7 @@ bot:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t
 form:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2><form class="cf"><input name="name" placeholder="Your name" required><input name="email" type="email" placeholder="Email" required><input name="phone" placeholder="Phone / WhatsApp"><select name="topic">${b.o.map(o=>`<option>${o}</option>`).join('')}</select><textarea name="message" rows="5" placeholder="What do you need? Quantities, budget, timeline." required></textarea><input name="_gotcha" style="display:none" tabindex="-1"><button class="btn" type="submit">${E(p+'b','Send message')}</button></form><div class="ok">${E(p+'ok','Thanks. We reply within one working day.')}</div><p style="margin-top:24px;color:var(--mut)">${E(p+'a','Office address, phone and email go here.')}</p></section>`};
 function netLinks(){return NET.filter(n=>n[2]!==false||ED()).map(n=>`<a href="${n[0]}"${n[2]===false?' style="opacity:.45"':''}>${n[1]}</a>`).join('')}
 function navLinks(){return S.tabs.map(t=>`<a href="#${t.id}" data-t="${t.id}">${E('nav.'+t.id,t.l)}</a>${ED()?`<button class="xt" data-rmtab="${t.id}" type="button" title="Delete tab">✕</button>`:''}`).join('')+(ED()?`<button class="addt" id="addtab" type="button">+ Tab</button>`:'')}
-const ADMIN_TABS=[['edit','Edit Page Content'],['struct','Page Structure'],['net','Network'],['leads','Leads'],['settings','Site Settings']];
+const ADMIN_TABS=[['edit','Edit Page Content'],['struct','Page Structure'],['net','Network'],['leads','Leads'],['design','Design & Branding']];
 function adminGate(){
   return `<section class="blk" style="max-width:460px;margin:0 auto;text-align:center">
   <h2>🔒 Admin Portal</h2>
@@ -87,14 +108,39 @@ function panelNet(){
   const rows=NET.map(n=>`<div class="cd"><input class="nh" value="${n[0]}" placeholder="file.html"><input class="nl" value="${n[1]}" placeholder="Label"><label style="width:auto"><input type="checkbox" class="nv" ${n[2]===false?'':'checked'}> Visible</label><button class="delnet" type="button">✕ Remove completely</button></div>`).join('');
   return `<h3 style="margin-bottom:6px">Sub-sites shown in the top strip</h3><p style="color:var(--mut);font-size:.85rem;margin-bottom:14px">Uncheck "Visible" to hide a business you're not running right now but keep the page, or hit "Remove completely" to drop it from the network everywhere (the page file stays on disk, just unlisted).</p>${rows}<button class="btn" id="netadd" type="button" style="margin:14px 0 0">+ Add sub-site</button><div style="margin-top:14px"><button class="btn" id="netsave">Save</button></div>`;
 }
-function panelSettings(){
-  return `<div class="ci" style="max-width:420px;margin-bottom:20px">
+function dimgPreview(key,fallbackText){
+  const v=C[key],isImg=typeof v==='string'&&/^https?:\/\//.test(v);
+  return `<div class="dprev">${isImg?`<img src="${v}">`:`<span>${fallbackText||'🙂'}</span>`}</div>`;
+}
+function dimgRow(key,label,fallbackText){
+  return `<div class="dimg-row" data-k="${key}">${dimgPreview(key,fallbackText)}<div class="dimg-info"><b>${label}</b></div><button class="btn dupl" type="button" data-k="${key}">Upload</button><button class="btn drem" type="button" data-k="${key}" style="background:transparent;border:1px solid var(--mut);color:var(--mut)">Remove</button></div>`;
+}
+function panelDesign(){
+  const hp=heroKeyPrefix();
+  return `<h3 style="margin-bottom:10px">Colours</h3>
+  <div class="ci" style="max-width:420px;margin-bottom:20px">
   <label>Accent <input type="color" id="c1"></label>
   <label>Accent 2 <input type="color" id="c2"></label>
   <label>Background <input type="color" id="c3"></label>
   <label>Background 2 <input type="color" id="c4"></label>
   </div>
-  <button class="btn" id="savecolors">Save colours</button>
+  <p style="color:var(--mut);font-size:.85rem;max-width:520px;margin-bottom:18px">The "Light or dark" button in the header automatically works out a lighter, legible version of whatever colours you set here - it no longer just turns the page plain white.</p>
+  <h3 style="margin-bottom:10px">Fonts</h3>
+  <div class="ci" style="max-width:420px;margin-bottom:10px">
+  <label>Heading font <select id="f1sel">${FONT_HEAD_OPTS.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></label>
+  <label>Body font <select id="f2sel">${FONT_BODY_OPTS.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></label>
+  </div>
+  <button class="btn" id="savedesign" style="margin-bottom:26px">Save design</button>
+  <hr style="border-color:#ffffff22;margin:0 0 26px">
+  <h3 style="margin-bottom:4px">Brand images</h3>
+  <p style="color:var(--mut);font-size:.85rem;margin-bottom:14px">Used for the header badge and the opening animation. Upload once here - no need to hunt for upload icons on the page.</p>
+  ${dimgRow('logomark','Header logo / mark',S.mark)}
+  <h3 style="margin:22px 0 4px">Homepage hero animation</h3>
+  <p style="color:var(--mut);font-size:.85rem;margin-bottom:14px">The 3 images visitors see as they scroll past the opening section.</p>
+  ${hp?dimgRow(hp+'e','Stage 1 image','✨')+dimgRow(hp+'e2','Stage 2 image','✨')+dimgRow(hp+'e3','Stage 3 image','✨'):'<p style="color:var(--mut)">No hero section found on the homepage tab.</p>'}
+  <h3 style="margin:22px 0 10px">Opening animation</h3>
+  <label style="display:flex;align-items:center;gap:8px;max-width:420px"><input type="checkbox" id="introToggle" style="width:auto"> Show the brand intro when visitors first arrive</label>
+  <button class="btn" id="introPreview" type="button" style="margin-top:12px">Preview intro</button>
   <hr style="border-color:#ffffff22;margin:26px 0">
   <button class="btn" id="cc">Change admin code</button>`;
 }
@@ -146,14 +192,35 @@ function fillAdPanel(){
       el.innerHTML=error?error.message:((data||[]).map(l=>`<div class="cd"><b>${l.name}</b> · ${l.site} · ${l.topic||''}<br>${l.email} ${l.phone||''}<p>${l.message}</p><small>${new Date(l.created_at).toLocaleString()}</small></div>`).join('')||'No leads yet.');
     });
   }
-  else if(adPanel=='settings'){
-    el.innerHTML=panelSettings();
-    [['c1','ac'],['c2','ac2'],['c3','bg'],['c4','bg2']].forEach(([id,key])=>{const i=$('#'+id);if(i){i.value=getComputedStyle(document.documentElement).getPropertyValue('--'+key).trim();i.oninput=e=>{document.documentElement.style.setProperty('--'+key,e.target.value);C['th.'+key]=e.target.value}}});
-    $('#savecolors').onclick=async()=>{
-      if(sb&&CODE){const{error}=await sb.rpc('save_content',{p_site:S.id,p_items:C,p_code:CODE});alert(error?error.message:'Saved to Supabase')}
-      else if(sb){alert('Enter the admin code again (session expired).')}
-      else{localStorage['ftl_'+S.id]=JSON.stringify(C);alert('Saved in this browser (demo mode)')}
-    };
+  else if(adPanel=='design'){
+    el.innerHTML=panelDesign();
+    [['c1','ac'],['c2','ac2'],['c3','bg'],['c4','bg2']].forEach(([id,key])=>{const i=$('#'+id);if(i){i.value=getComputedStyle(document.documentElement).getPropertyValue('--'+key).trim();i.oninput=e=>{document.documentElement.style.setProperty('--'+key,e.target.value);C['th.'+key]=e.target.value;if(document.body.classList.contains('lt'))applyLightVariant()}}});
+    const f1cur=famName(getComputedStyle(document.documentElement).getPropertyValue('--f1'));
+    const f2cur=famName(getComputedStyle(document.documentElement).getPropertyValue('--f2'));
+    const f1sel=$('#f1sel'),f2sel=$('#f2sel');
+    if(f1sel){if([...f1sel.options].some(o=>o.value===f1cur))f1sel.value=f1cur;f1sel.oninput=()=>{const v=`'${f1sel.value}',sans-serif`;document.documentElement.style.setProperty('--f1',v);C['th.f1']=v;applyFonts()}}
+    if(f2sel){if([...f2sel.options].some(o=>o.value===f2cur))f2sel.value=f2cur;f2sel.oninput=()=>{const v=`'${f2sel.value}',sans-serif`;document.documentElement.style.setProperty('--f2',v);C['th.f2']=v;applyFonts()}}
+    $('#savedesign').onclick=()=>persistContent('Design saved.');
+    $$('.dupl',el).forEach(b=>b.onclick=()=>{
+      const key=b.dataset.k;
+      const input=document.createElement('input');input.type='file';input.accept='image/*';
+      input.onchange=async()=>{
+        const f=input.files[0];if(!f)return;
+        if(!sb)return alert('Supabase is not connected - cannot upload images right now.');
+        const ext=(f.name.split('.').pop()||'png').toLowerCase();
+        const path=`brand/${key.replace(/[^a-z0-9.]/gi,'-')}-${Date.now()}.${ext}`;
+        const{error:upErr}=await sb.storage.from('ftl-media').upload(path,f,{upsert:true,cacheControl:'3600'});
+        if(upErr)return alert('Upload failed: '+upErr.message);
+        const{data:pub}=sb.storage.from('ftl-media').getPublicUrl(path);
+        C[key]=pub.publicUrl;
+        await persistContent();
+        render();
+      };
+      input.click();
+    });
+    $$('.drem',el).forEach(b=>b.onclick=async()=>{delete C[b.dataset.k];await persistContent();render()});
+    const introBox=$('#introToggle');if(introBox){introBox.checked=C.introOn!=='0';introBox.onchange=()=>{C.introOn=introBox.checked?'1':'0';persistContent()}}
+    const ip=$('#introPreview');if(ip)ip.onclick=()=>{sessionStorage.removeItem('ftlIntro');playIntro(true)};
     $('#cc').onclick=()=>{
       if(!sb||!CODE)return alert('Unlock the panel first.');
       const nw=prompt('New admin access code (min 4 characters)');if(!nw||nw.length<4)return;
@@ -163,12 +230,12 @@ function fillAdPanel(){
   }
 }
 function doRender(){
-  const th=S.theme;for(const k in th)document.documentElement.style.setProperty('--'+k,C['th.'+k]??th[k]);
-  if(localStorage.lt==1)document.body.classList.add('lt');
+  resetThemeVars();applyFonts();
+  if(localStorage.lt==1){document.body.classList.add('lt');applyLightVariant()}else document.body.classList.remove('lt');
   document.title=S.name;
   $('#root').innerHTML=`<div id="bar"></div><div class="brandmark">✦</div>
   <div class="strip"><span>${E('ann',S.ann)}</span><span>${netLinks()}</span></div>
-  <header><a class="logo" href="#${S.tabs[0].id}"><i>${E('mark',S.mark)}</i>${E('brand',S.name)}</a><nav>${navLinks()}<button id="th" title="Light or dark">◐</button></nav></header>
+  <header><a class="logo" href="#${S.tabs[0].id}"><i>${EI('logomark',S.mark)}</i>${E('brand',S.name)}</a><nav>${navLinks()}<button id="th" title="Light or dark">◐</button></nav></header>
   ${S.tabs.map(t=>`<main class="pg" id="t-${t.id}">${ED()?`<div class="btoolbar"><button class="addb" data-tab="${t.id}" type="button">+ Add block</button></div>`:''}${t.b.map((b,i)=>ED()?`<div class="bwrap">${R[b.k](b,t.id+'.'+i+'.')}<button class="xb" data-tab="${t.id}" data-idx="${i}" type="button">✕ Remove this block (${b.k})</button></div>`:R[b.k](b,t.id+'.'+i+'.')).join('')}</main>`).join('')}
   <main class="pg" id="t-admin">${admin?adminDash():adminGate()}</main>
   <section class="outro rv" data-big="${(S.mark||'✦')}"><div class="eyebrow">${S.name}</div><h2>${E('outro.h',OUTRO_COPY[S.id]||'Let\u2019s build what\u2019s next.')}</h2>${E('outro.p','Tell us what you need and we\u2019ll take it from there.','p')}<a class="btn mag" href="#${S.contact}">${E('outro.c','Get in touch')}</a></section>
@@ -207,13 +274,6 @@ async function saveStructure(isGlobal){
   }
   render();
 }
-const OUTRO_COPY={
-trade:'Ready to stock up?',
-tech:'Ready to deploy?',
-motors:'Ready for the road?',
-build:'Ready to break ground?',
-labs:'Ready to launch?'
-};
 const STAGE_COPY={
 trade:['Sourced globally, sold fast.','Unpacked and ready.','Ready to ship.'],
 tech:['Powering up.','Built node by node.','System ready.'],
@@ -304,7 +364,7 @@ function wire(){
     const d=new FormData(f);d.append('_subject','New enquiry: '+S.name);const r=await fetch('https://formspree.io/f/'+G.FORMSPREE_ID,{method:'POST',body:d,headers:{Accept:'application/json'}});
     if(r.ok){if(sb)sb.from('leads').insert({site:S.id,name:d.get('name'),email:d.get('email'),phone:d.get('phone'),topic:d.get('topic'),message:d.get('message')});basket=[];sessionStorage.b='[]';tray();f.style.display='none';f.nextElementSibling.style.display='block'}else alert('Could not send. Try again.')});
   $$('.tilt').forEach(c=>{c.onmousemove=e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;c.style.transform=`perspective(700px) rotateY(${x*12}deg) rotateX(${-y*12}deg)`};c.onmouseleave=()=>c.style.transform=''});
-  $('#th').onclick=()=>{document.body.classList.toggle('lt');localStorage.lt=+document.body.classList.contains('lt')};
+  $('#th').onclick=()=>{const on=!document.body.classList.contains('lt');localStorage.lt=+on;document.body.classList.toggle('lt',on);if(on)applyLightVariant();else resetThemeVars()};
   $('#top').onclick=()=>scrollTo(0,0);
   $('#wa').onclick=e=>{e.target.href='https://wa.me/'+$('[data-k=wa]').textContent.replace(/\D/g,'')};
   $('#ex').onclick=()=>setEdit(false);
@@ -372,17 +432,17 @@ function fx(c){const x=c.getContext('2d');let W,H,P;const rs=()=>{W=c.width=c.of
     else{a.x+=a.v-1.2;a.y+=Math.sin(a.x/60);if(a.x<0||a.x>W)a.x=Math.random()*W;x.globalAlpha=.8;x.fillRect(a.x,a.y,3,3);P.slice(i+1).forEach(b=>{const d=Math.hypot(a.x-b.x,a.y-b.y);if(d<110){x.globalAlpha=1-d/110;x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke()}})}});x.globalAlpha=1}requestAnimationFrame(f)})()}
 addEventListener('scroll',()=>{const h=document.documentElement;$('#bar').style.width=scrollY/(h.scrollHeight-innerHeight)*100+'%';$('#top').style.display=scrollY>600?'block':'none'},{passive:true});
 addEventListener('hashchange',route);
-function playIntro(){
-  if(sessionStorage.ftlIntro)return;
+function playIntro(force){
+  if(!force){if(C.introOn==='0')return;if(sessionStorage.ftlIntro)return}
   sessionStorage.ftlIntro='1';
   const cur=document.createElement('div');
   cur.className='curtain';
-  cur.innerHTML=`<span class="cmk">${(S.mark||'\u2726')}</span><b>${S.name||''}</b>`;
+  const hasImg=typeof C.logomark==='string'&&/^https?:\/\//.test(C.logomark);
+  cur.innerHTML=`${hasImg?`<span class="cmk cmki"><img src="${C.logomark}"></span>`:`<span class="cmk">${(S.mark||'\u2726')}</span>`}<b>${S.name||''}</b>`;
   document.body.appendChild(cur);
   requestAnimationFrame(()=>requestAnimationFrame(()=>cur.classList.add('go')));
   setTimeout(()=>{cur.classList.add('out');setTimeout(()=>cur.remove(),750)},900);
 }
-playIntro();
 (async()=>{try{
   if(sb){
     const[{data:cd},{data:sd},{data:gd}]=await Promise.all([
@@ -398,5 +458,5 @@ playIntro();
     const ls=localStorage['ftl_struct_'+S.id];if(ls)try{S=JSON.parse(ls)}catch(e){}
     const ln=localStorage.ftl_net;if(ln)try{NET=JSON.parse(ln)}catch(e){}
   }
-}catch(e){console.error(e)}NET=NET.map(n=>[normNetHref(n[0]),n[1],n[2]]);render()})();
+}catch(e){console.error(e)}NET=NET.map(n=>[normNetHref(n[0]),n[1],n[2]]);playIntro();render()})();
 })();
