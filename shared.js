@@ -15,14 +15,32 @@ function clearCart(){CART=[];saveCart();renderCartUI()}
 function renderCartUI(){
   const cc=$('#cartCount');if(cc){cc.textContent=cartCount();cc.style.display=cartCount()?'inline-flex':'none'}
   const drw=$('#cartDrawer');if(!drw)return;
-  drw.innerHTML=CART.length?`<div class="cart-rows">${CART.map(i=>`<div class="cart-row" data-id="${i.id}">${i.img?`<img class="cart-thumb" src="${i.img}">`:'<div class="cart-thumb"></div>'}<div class="cart-info"><b>${i.name}</b><span>${AED(i.price)}</span></div><div class="cart-qty"><button class="qm" data-id="${i.id}" data-d="-1">−</button><span>${i.qty}</span><button class="qm" data-id="${i.id}" data-d="1">+</button></div></div>`).join('')}</div><div class="cart-total"><span>Subtotal</span><b>${AED(cartTotal())}</b></div><a class="btn" href="#checkout" id="toCheckout" style="display:block;text-align:center;margin-top:10px">Checkout</a>`:'<p style="padding:20px;color:var(--mut)">Your cart is empty.</p>';
+  drw.innerHTML=CART.length?`<div class="cart-rows">${CART.map(i=>`<div class="cart-row" data-id="${i.id}">${i.img?`<img class="cart-thumb" src="${i.img}">`:'<div class="cart-thumb"></div>'}<div class="cart-info"><b>${i.name}</b><span>${AED(i.price)}</span></div><div class="cart-qty"><button class="qm" data-id="${i.id}" data-d="-1">−</button><span>${i.qty}</span><button class="qm" data-id="${i.id}" data-d="1">+</button></div></div>`).join('')}</div><div class="cart-total"><span>Subtotal</span><b>${AED(cartTotal())}</b></div><button class="btn" id="toCheckout" type="button" style="display:block;width:100%;margin-top:10px">Checkout</button>`:'<p style="padding:20px;color:var(--mut)">Your cart is empty.</p>';
   $$('.qm',drw).forEach(b=>b.onclick=()=>{const row=CART.find(i=>i.id===b.dataset.id);if(row)setQty(b.dataset.id,row.qty+(+b.dataset.d))});
-  const tc=$('#toCheckout',drw);if(tc)tc.onclick=()=>{$('#cartDrawer').classList.remove('open')};
+  const tc=$('#toCheckout',drw);if(tc)tc.onclick=()=>openCheckout();
   renderCheckoutSummary();
 }
 function renderCheckoutSummary(){
   const cs=$('#checkoutSummary');if(!cs)return;
   cs.innerHTML=CART.length?`${CART.map(i=>`<div class="cart-row"><span>${i.qty}× ${i.name}</span><b>${AED(i.qty*i.price)}</b></div>`).join('')}<div class="cart-total"><span>Total</span><b>${AED(cartTotal())}</b></div>`:'<p style="color:var(--mut)">Your cart is empty — add something from the Shop tab first.</p>';
+}
+function openCheckout(){
+  if(!CART.length)return alert('Your cart is empty.');
+  $('#cartDrawer').classList.remove('open');$('#cartScrim').classList.remove('open');
+  const cw=$('.checkout-wrap');if(cw)cw.style.display='';
+  const ok=$('#orderOk');if(ok)ok.style.display='none';
+  $('#checkoutModal').classList.add('open');$('#checkoutScrim').classList.add('open');
+  renderCheckoutSummary();
+}
+function closeCheckout(){$('#checkoutModal').classList.remove('open');$('#checkoutScrim').classList.remove('open')}
+function checkoutModalHTML(){
+  return `<button class="modal-close" id="closeCheckout" type="button">✕</button>
+  <h2>Checkout</h2>
+  <div class="checkout-wrap">
+  <form class="cf" id="checkoutForm"><input name="name" placeholder="Full name" required><input name="phone" placeholder="Phone (WhatsApp)" required><input name="email" type="email" placeholder="Email (optional)"><input name="address" placeholder="Address" required><input name="city" placeholder="City / Emirate" required><select name="emirate"><option>Dubai</option><option>Abu Dhabi</option><option>Sharjah</option><option>Ajman</option><option>Ras Al Khaimah</option><option>Fujairah</option><option>Umm Al Quwain</option></select><label style="display:flex;align-items:center;gap:8px;margin:10px 0"><input type="radio" name="payment" value="cod" checked style="width:auto"> Cash on delivery</label><textarea name="notes" rows="3" placeholder="Delivery notes (optional)"></textarea><button class="btn" type="submit">Place order</button></form>
+  <div class="checkout-summary"><h3>Order summary</h3><div id="checkoutSummary"></div></div>
+  </div>
+  <div class="ok" id="orderOk">${E('checkout.ok','Thanks! Your order is confirmed — we’ll contact you shortly to arrange delivery.')}</div>`;
 }
 const ED=()=>document.body.classList.contains('edit');
 const E=(k,d,t='span')=>`<${t} data-k="${k}">${C[k]??d}</${t}>`;
@@ -75,7 +93,6 @@ quotes:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p
 text:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2>${E(p+'p',b.p,'p')}</section>`,
 catalog:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2><div class="fl"><input class="srch" placeholder="Search"><div class="cats"></div></div><div class="grid cat" data-lid="${p}">${lst(p,b.i).map(card).join('')}</div><button class="btn addi" data-add="${p}">+ Add item</button></section>`,
 shop:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2>${E(p+'p',b.p,'p')}<div class="shop-grid">${PRODUCTS.length?PRODUCTS.map(pr=>`<div class="cd tilt rv"><div class="em">${pr.image_url?`<img src="${pr.image_url}" style="width:100%;height:140px;object-fit:cover;border-radius:10px">`:'🛍️'}</div><h3>${pr.name}</h3><p style="color:var(--mut);font-size:.9rem">${pr.description||''}</p><div class="pr">${AED(pr.price_aed)}</div><button class="chip buy" data-id="${pr.id}">Add to cart</button></div>`).join(''):'<p style="color:var(--mut)">No products yet — check back soon.</p>'}</div></section>`,
-checkout:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2><div class="checkout-wrap"><form class="cf" id="checkoutForm"><input name="name" placeholder="Full name" required><input name="phone" placeholder="Phone (WhatsApp)" required><input name="email" type="email" placeholder="Email (optional)"><input name="address" placeholder="Address" required><input name="city" placeholder="City / Emirate" required><select name="emirate"><option>Dubai</option><option>Abu Dhabi</option><option>Sharjah</option><option>Ajman</option><option>Ras Al Khaimah</option><option>Fujairah</option><option>Umm Al Quwain</option></select><label style="display:flex;align-items:center;gap:8px;margin:10px 0"><input type="radio" name="payment" value="cod" checked style="width:auto"> Cash on delivery</label><textarea name="notes" rows="3" placeholder="Delivery notes (optional)"></textarea><button class="btn" type="submit">Place order</button></form><div class="checkout-summary"><h3>Order summary</h3><div id="checkoutSummary"></div></div></div><div class="ok" id="orderOk">${E(p+'ok','Thanks! Your order is confirmed — we’ll contact you shortly to arrange delivery.')}</div></section>`,
 calc:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2><div class="calc" data-fx="${encodeURIComponent(b.f)}"><div class="ci">${b.in.map(f=>`<label>${E(p+f[0]+'l',f[1])}<input type="number" data-v="${f[0]}" value="${f[2]}"></label>`).join('')}${(b.c||[]).map(f=>`<label>${E(p+f[0]+'l',f[1])}<b class="cst" data-c="${f[0]}" data-k="${p}${f[0]}v">${C[p+f[0]+'v']??f[2]}</b></label>`).join('')}</div><div class="co"><small>${E(p+'o',b.o)}</small><b class="res">0</b><span>${E(p+'u',b.u||'')}</span></div></div></section>`,
 bot:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2><div class="chat"><div class="msgs"><div class="m b">${E(p+'g',b.g)}</div></div><div class="qs">${b.qa.map((x,i)=>`<button class="chip q">${E(p+i+'q',x[0])}</button><span class="ans" data-k="${p}${i}a">${C[p+i+'a']??x[1]}</span>`).join('')}</div></div></section>`,
 form:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2><form class="cf"><input name="name" placeholder="Your name" required><input name="email" type="email" placeholder="Email" required><input name="phone" placeholder="Phone / WhatsApp"><select name="topic">${b.o.map(o=>`<option>${o}</option>`).join('')}</select><textarea name="message" rows="5" placeholder="What do you need? Quantities, budget, timeline." required></textarea><input name="_gotcha" style="display:none" tabindex="-1"><button class="btn" type="submit">${E(p+'b','Send message')}</button></form><div class="ok">${E(p+'ok','Thanks. We reply within one working day.')}</div><p style="margin-top:24px;color:var(--mut)">${E(p+'a','Office address, phone and email go here.')}</p></section>`};
@@ -342,6 +359,7 @@ function doRender(){
   <div class="strip"><span>${E('ann',S.ann)}</span><span>${netLinks()}</span></div>
   <header><a class="logo" href="#${S.tabs[0].id}"><i>${EI('logomark',S.mark)}</i>${E('brand',S.name)}</a><nav>${navLinks()}<button id="th" title="Light or dark">◐</button><button id="cartBtn" title="Cart">🛒<span id="cartCount"></span></button></nav></header>
   <div id="cartDrawer"></div><div id="cartScrim"></div>
+  <div id="checkoutScrim"></div><div id="checkoutModal">${checkoutModalHTML()}</div>
   ${S.tabs.map(t=>`<main class="pg" id="t-${t.id}">${ED()?`<div class="btoolbar"><button class="addb" data-tab="${t.id}" type="button">+ Add block</button></div>`:''}${t.b.map((b,i)=>ED()?`<div class="bwrap">${R[b.k](b,t.id+'.'+i+'.')}<button class="xb" data-tab="${t.id}" data-idx="${i}" type="button">✕ Remove this block (${b.k})</button></div>`:R[b.k](b,t.id+'.'+i+'.')).join('')}</main>`).join('')}
   <main class="pg" id="t-admin">${admin?adminDash():adminGate()}</main>
   <section class="outro rv" data-big="${(S.mark||'✦')}"><div class="eyebrow">${S.name}</div><h2>${E('outro.h',OUTRO_COPY[S.id]||'Let\u2019s build what\u2019s next.')}</h2>${E('outro.p','Tell us what you need and we\u2019ll take it from there.','p')}<a class="btn mag" href="#${S.contact}">${E('outro.c','Get in touch')}</a></section>
@@ -473,6 +491,8 @@ function wire(){
   $('#th').onclick=()=>{const on=!document.body.classList.contains('lt');localStorage.lt=+on;document.body.classList.toggle('lt',on);if(on)applyLightVariant();else resetThemeVars()};
   const cartBtn=$('#cartBtn');if(cartBtn)cartBtn.onclick=()=>{$('#cartDrawer').classList.toggle('open');$('#cartScrim').classList.toggle('open')};
   const cartScrim=$('#cartScrim');if(cartScrim)cartScrim.onclick=()=>{$('#cartDrawer').classList.remove('open');$('#cartScrim').classList.remove('open')};
+  const closeBtn=$('#closeCheckout');if(closeBtn)closeBtn.onclick=closeCheckout;
+  const checkoutScrim=$('#checkoutScrim');if(checkoutScrim)checkoutScrim.onclick=closeCheckout;
   $$('.buy').forEach(b=>b.onclick=()=>{const p=PRODUCTS.find(x=>x.id===b.dataset.id);if(p){addToCart(p);b.textContent='Added ✓';setTimeout(()=>b.textContent='Add to cart',900)}});
   $$('#checkoutForm').forEach(f=>f.onsubmit=async e=>{e.preventDefault();
     if(!CART.length)return alert('Your cart is empty.');
@@ -482,7 +502,9 @@ function wire(){
       const{error}=await sb.from('orders').insert(order);
       if(error)return alert('Could not place order: '+error.message);
     }
-    clearCart();f.style.display='none';if(f.previousElementSibling)f.previousElementSibling.style.display='none';const okEl=f.closest('.checkout-wrap').nextElementSibling;if(okEl)okEl.style.display='block';
+    clearCart();
+    const cw=$('.checkout-wrap');if(cw)cw.style.display='none';
+    const ok=$('#orderOk');if(ok)ok.style.display='block';
   });
   $('#top').onclick=()=>scrollTo(0,0);
   $('#wa').onclick=e=>{e.target.href='https://wa.me/'+$('[data-k=wa]').textContent.replace(/\D/g,'')};
