@@ -4,6 +4,26 @@ const DEF_NET=[['/','FTL International'],['/trade','FTL Trade'],['/tech','FTL Te
 const normNetHref=h=>{if(!h)return h;let x=h.replace(/^\/+/,'').replace(/\.html$/,'');if(x==='ftl-international'||x==='')return'/';return'/'+x};
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 let S=window.SITE,NET=DEF_NET,C={},admin=false,CODE='',adPanel='edit',basket=JSON.parse(sessionStorage.getItem('b')||'[]');
+let PRODUCTS=[],CART=JSON.parse(localStorage.getItem('ftl_cart_'+(window.SITE&&window.SITE.id))||'[]');
+const AED=n=>'AED '+(+n||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+function saveCart(){localStorage.setItem('ftl_cart_'+S.id,JSON.stringify(CART))}
+function cartCount(){return CART.reduce((n,i)=>n+i.qty,0)}
+function cartTotal(){return CART.reduce((n,i)=>n+i.qty*i.price,0)}
+function addToCart(p){const row=CART.find(i=>i.id===p.id);if(row)row.qty++;else CART.push({id:p.id,name:p.name,price:+p.price_aed,img:p.image_url||'',qty:1});saveCart();renderCartUI()}
+function setQty(id,qty){const row=CART.find(i=>i.id===id);if(!row)return;if(qty<=0)CART=CART.filter(i=>i.id!==id);else row.qty=qty;saveCart();renderCartUI()}
+function clearCart(){CART=[];saveCart();renderCartUI()}
+function renderCartUI(){
+  const cc=$('#cartCount');if(cc){cc.textContent=cartCount();cc.style.display=cartCount()?'inline-flex':'none'}
+  const drw=$('#cartDrawer');if(!drw)return;
+  drw.innerHTML=CART.length?`<div class="cart-rows">${CART.map(i=>`<div class="cart-row" data-id="${i.id}">${i.img?`<img class="cart-thumb" src="${i.img}">`:'<div class="cart-thumb"></div>'}<div class="cart-info"><b>${i.name}</b><span>${AED(i.price)}</span></div><div class="cart-qty"><button class="qm" data-id="${i.id}" data-d="-1">−</button><span>${i.qty}</span><button class="qm" data-id="${i.id}" data-d="1">+</button></div></div>`).join('')}</div><div class="cart-total"><span>Subtotal</span><b>${AED(cartTotal())}</b></div><a class="btn" href="#checkout" id="toCheckout" style="display:block;text-align:center;margin-top:10px">Checkout</a>`:'<p style="padding:20px;color:var(--mut)">Your cart is empty.</p>';
+  $$('.qm',drw).forEach(b=>b.onclick=()=>{const row=CART.find(i=>i.id===b.dataset.id);if(row)setQty(b.dataset.id,row.qty+(+b.dataset.d))});
+  const tc=$('#toCheckout',drw);if(tc)tc.onclick=()=>{$('#cartDrawer').classList.remove('open')};
+  renderCheckoutSummary();
+}
+function renderCheckoutSummary(){
+  const cs=$('#checkoutSummary');if(!cs)return;
+  cs.innerHTML=CART.length?`${CART.map(i=>`<div class="cart-row"><span>${i.qty}× ${i.name}</span><b>${AED(i.qty*i.price)}</b></div>`).join('')}<div class="cart-total"><span>Total</span><b>${AED(cartTotal())}</b></div>`:'<p style="color:var(--mut)">Your cart is empty — add something from the Shop tab first.</p>';
+}
 const ED=()=>document.body.classList.contains('edit');
 const E=(k,d,t='span')=>`<${t} data-k="${k}">${C[k]??d}</${t}>`;
 const EI=(k,d)=>{const v=C[k]??d;const isImg=typeof v==='string'&&/^https?:\/\//.test(v);return`<span class="eicon" data-k="${k}" data-efallback="${(typeof d==='string'?d:'🙂').replace(/"/g,'&quot;')}">${isImg?`<img src="${v}">`:v}</span>`};
@@ -54,12 +74,14 @@ faq:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t
 quotes:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2>${b.i.map((x,i)=>`<blockquote class="qt rv">${E(p+i+'q',x[0])}<p style="color:var(--ac);margin-top:8px">${E(p+i+'w',x[1])}</p></blockquote>`).join('')}</section>`,
 text:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2>${E(p+'p',b.p,'p')}</section>`,
 catalog:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2><div class="fl"><input class="srch" placeholder="Search"><div class="cats"></div></div><div class="grid cat" data-lid="${p}">${lst(p,b.i).map(card).join('')}</div><button class="btn addi" data-add="${p}">+ Add item</button></section>`,
+shop:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2>${E(p+'p',b.p,'p')}<div class="shop-grid">${PRODUCTS.length?PRODUCTS.map(pr=>`<div class="cd tilt rv"><div class="em">${pr.image_url?`<img src="${pr.image_url}" style="width:100%;height:140px;object-fit:cover;border-radius:10px">`:'🛍️'}</div><h3>${pr.name}</h3><p style="color:var(--mut);font-size:.9rem">${pr.description||''}</p><div class="pr">${AED(pr.price_aed)}</div><button class="chip buy" data-id="${pr.id}">Add to cart</button></div>`).join(''):'<p style="color:var(--mut)">No products yet — check back soon.</p>'}</div></section>`,
+checkout:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2><div class="checkout-wrap"><form class="cf" id="checkoutForm"><input name="name" placeholder="Full name" required><input name="phone" placeholder="Phone (WhatsApp)" required><input name="email" type="email" placeholder="Email (optional)"><input name="address" placeholder="Address" required><input name="city" placeholder="City / Emirate" required><select name="emirate"><option>Dubai</option><option>Abu Dhabi</option><option>Sharjah</option><option>Ajman</option><option>Ras Al Khaimah</option><option>Fujairah</option><option>Umm Al Quwain</option></select><label style="display:flex;align-items:center;gap:8px;margin:10px 0"><input type="radio" name="payment" value="cod" checked style="width:auto"> Cash on delivery</label><textarea name="notes" rows="3" placeholder="Delivery notes (optional)"></textarea><button class="btn" type="submit">Place order</button></form><div class="checkout-summary"><h3>Order summary</h3><div id="checkoutSummary"></div></div></div><div class="ok" id="orderOk">${E(p+'ok','Thanks! Your order is confirmed — we’ll contact you shortly to arrange delivery.')}</div></section>`,
 calc:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2><div class="calc" data-fx="${encodeURIComponent(b.f)}"><div class="ci">${b.in.map(f=>`<label>${E(p+f[0]+'l',f[1])}<input type="number" data-v="${f[0]}" value="${f[2]}"></label>`).join('')}${(b.c||[]).map(f=>`<label>${E(p+f[0]+'l',f[1])}<b class="cst" data-c="${f[0]}" data-k="${p}${f[0]}v">${C[p+f[0]+'v']??f[2]}</b></label>`).join('')}</div><div class="co"><small>${E(p+'o',b.o)}</small><b class="res">0</b><span>${E(p+'u',b.u||'')}</span></div></div></section>`,
 bot:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2><div class="chat"><div class="msgs"><div class="m b">${E(p+'g',b.g)}</div></div><div class="qs">${b.qa.map((x,i)=>`<button class="chip q">${E(p+i+'q',x[0])}</button><span class="ans" data-k="${p}${i}a">${C[p+i+'a']??x[1]}</span>`).join('')}</div></div></section>`,
 form:(b,p)=>`<section class="blk ${band(p)}">${eyebrow(p)}<h2 class="rv">${E(p+'t',b.t)}</h2><form class="cf"><input name="name" placeholder="Your name" required><input name="email" type="email" placeholder="Email" required><input name="phone" placeholder="Phone / WhatsApp"><select name="topic">${b.o.map(o=>`<option>${o}</option>`).join('')}</select><textarea name="message" rows="5" placeholder="What do you need? Quantities, budget, timeline." required></textarea><input name="_gotcha" style="display:none" tabindex="-1"><button class="btn" type="submit">${E(p+'b','Send message')}</button></form><div class="ok">${E(p+'ok','Thanks. We reply within one working day.')}</div><p style="margin-top:24px;color:var(--mut)">${E(p+'a','Office address, phone and email go here.')}</p></section>`};
 function netLinks(){return NET.filter(n=>n[2]!==false||ED()).map(n=>`<a href="${n[0]}"${n[2]===false?' style="opacity:.45"':''}>${n[1]}</a>`).join('')}
 function navLinks(){return S.tabs.map(t=>`<a href="#${t.id}" data-t="${t.id}">${E('nav.'+t.id,t.l)}</a>${ED()?`<button class="xt" data-rmtab="${t.id}" type="button" title="Delete tab">✕</button>`:''}`).join('')+(ED()?`<button class="addt" id="addtab" type="button">+ Tab</button>`:'')}
-const ADMIN_TABS=[['edit','Edit Page Content'],['struct','Page Structure'],['net','Network'],['leads','Leads'],['design','Design & Branding']];
+const ADMIN_TABS=[['edit','Edit Page Content'],['struct','Page Structure'],['net','Network'],['leads','Leads'],['shop','Shop & Orders'],['design','Design & Branding']];
 function adminGate(){
   return `<section class="blk" style="max-width:460px;margin:0 auto;text-align:center">
   <h2>🔒 Admin Portal</h2>
@@ -114,6 +136,28 @@ function dimgPreview(key,fallbackText){
 }
 function dimgRow(key,label,fallbackText){
   return `<div class="dimg-row" data-k="${key}">${dimgPreview(key,fallbackText)}<div class="dimg-info"><b>${label}</b></div><button class="btn dupl" type="button" data-k="${key}">Upload</button><button class="btn drem" type="button" data-k="${key}" style="background:transparent;border:1px solid var(--mut);color:var(--mut)">Remove</button></div>`;
+}
+function productRow(pr){
+  const id=pr.id||'';
+  return `<div class="cd" data-id="${id}" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+  <div class="dprev" style="width:60px;height:60px">${pr.image_url?`<img src="${pr.image_url}">`:'<span>🛍️</span>'}</div>
+  <input class="p-name" value="${(pr.name||'').replace(/"/g,'&quot;')}" placeholder="Product name" style="flex:1;min-width:140px">
+  <input class="p-price" type="number" step="0.01" value="${pr.price_aed||''}" placeholder="Price AED" style="width:110px">
+  <input class="p-desc" value="${(pr.description||'').replace(/"/g,'&quot;')}" placeholder="Short description" style="flex:1;min-width:160px">
+  <input class="p-cjpid" value="${(pr.cj_pid||'').replace(/"/g,'&quot;')}" placeholder="CJ product id" style="width:140px">
+  <label style="width:auto;display:flex;align-items:center;gap:6px"><input type="checkbox" class="p-active" ${pr.active===false?'':'checked'} style="width:auto"> Active</label>
+  <button class="btn p-img" type="button">📷</button>
+  <button class="btn p-save" type="button">Save</button>
+  <button class="btn p-del" type="button" style="background:#ff7a59">✕</button>
+  </div>`;
+}
+function panelShop(){
+  return `<h3 style="margin-bottom:10px">Products</h3>
+  <div id="prodrows">${PRODUCTS.map(productRow).join('')}</div>
+  <button class="btn" id="prodadd" type="button" style="margin:14px 0 26px">+ Add product</button>
+  <hr style="border-color:#ffffff22;margin:0 0 26px">
+  <h3 style="margin-bottom:10px">Orders</h3>
+  <div id="ordersList">Loading…</div>`;
 }
 function panelDesign(){
   const hp=heroKeyPrefix();
@@ -192,6 +236,67 @@ function fillAdPanel(){
       el.innerHTML=error?error.message:((data||[]).map(l=>`<div class="cd"><b>${l.name}</b> · ${l.site} · ${l.topic||''}<br>${l.email} ${l.phone||''}<p>${l.message}</p><small>${new Date(l.created_at).toLocaleString()}</small></div>`).join('')||'No leads yet.');
     });
   }
+  else if(adPanel=='shop'){
+    el.innerHTML=panelShop();
+    function wireRow(row){
+      if(!row)return;
+      const saveBtn=$('.p-save',row);
+      saveBtn.onclick=async()=>{
+        if(!sb||!CODE)return alert('Unlock the panel first.');
+        const id=row.dataset.id;
+        const name=$('.p-name',row).value.trim();if(!name)return alert('Product needs a name.');
+        const price=parseFloat($('.p-price',row).value)||0;
+        const description=$('.p-desc',row).value.trim();
+        const cj_pid=$('.p-cjpid',row).value.trim();
+        const active=$('.p-active',row).checked;
+        const image_url=row.dataset.img||(id?(PRODUCTS.find(p=>p.id===id)||{}).image_url:'')||'';
+        let error;
+        if(id){
+          ({error}=await sb.rpc('admin_update_product',{p_id:id,p_name:name,p_description:description,p_price_aed:price,p_image_url:image_url,p_cj_pid:cj_pid,p_cj_vid:'',p_active:active,p_code:CODE}));
+        }else{
+          ({error}=await sb.rpc('admin_add_product',{p_site:S.id,p_name:name,p_description:description,p_price_aed:price,p_image_url:image_url,p_cj_pid:cj_pid,p_cj_vid:'',p_code:CODE}));
+        }
+        if(error)return alert(error.message);
+        const{data:pd}=await sb.from('products').select('*').eq('site',S.id).eq('active',true).order('sort_order');
+        if(pd)PRODUCTS=pd;
+        alert('Product saved.');render();
+      };
+      $('.p-del',row).onclick=async()=>{
+        if(!sb||!CODE)return alert('Unlock the panel first.');
+        const id=row.dataset.id;if(!id)return row.remove();
+        if(!confirm('Delete this product?'))return;
+        const{error}=await sb.rpc('admin_delete_product',{p_id:id,p_code:CODE});
+        if(error)return alert(error.message);
+        PRODUCTS=PRODUCTS.filter(p=>p.id!==id);
+        render();
+      };
+      $('.p-img',row).onclick=()=>{
+        const input=document.createElement('input');input.type='file';input.accept='image/*';
+        input.onchange=async()=>{
+          const f=input.files[0];if(!f)return;
+          if(!sb)return alert('Supabase is not connected - cannot upload images right now.');
+          const ext=(f.name.split('.').pop()||'png').toLowerCase();
+          const path=`products/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+          const{error:upErr}=await sb.storage.from('ftl-media').upload(path,f,{upsert:true,cacheControl:'3600'});
+          if(upErr)return alert('Upload failed: '+upErr.message);
+          const{data:pub}=sb.storage.from('ftl-media').getPublicUrl(path);
+          row.dataset.img=pub.publicUrl;
+          $('.dprev',row).innerHTML=`<img src="${pub.publicUrl}">`;
+        };
+        input.click();
+      };
+    }
+    $$('#prodrows .cd',el).forEach(wireRow);
+    $('#prodadd').onclick=()=>{
+      $('#prodrows',el).insertAdjacentHTML('beforeend',productRow({}));
+      wireRow($('#prodrows .cd:last-child',el));
+    };
+    el.querySelector('#ordersList').innerHTML='Loading…';
+    (sb&&CODE?sb.rpc('read_orders',{p_code:CODE}):Promise.resolve({error:{message:'Connect Supabase and unlock the panel first'}})).then(({data,error})=>{
+      const ol=el.querySelector('#ordersList');if(!ol)return;
+      ol.innerHTML=error?error.message:((data||[]).map(o=>`<div class="cd"><b>${o.customer_name}</b> · ${o.city||''} ${o.emirate||''} · ${AED(o.subtotal_aed)}<br>${o.phone} ${o.email||''}<p style="margin:6px 0">${(o.items||[]).map(i=>`${i.qty}× ${i.name}`).join(', ')}</p><small>${o.payment_method} · ${o.order_status} · ${new Date(o.created_at).toLocaleString()}</small></div>`).join('')||'No orders yet.');
+    });
+  }
   else if(adPanel=='design'){
     el.innerHTML=panelDesign();
     [['c1','ac'],['c2','ac2'],['c3','bg'],['c4','bg2']].forEach(([id,key])=>{const i=$('#'+id);if(i){i.value=getComputedStyle(document.documentElement).getPropertyValue('--'+key).trim();i.oninput=e=>{document.documentElement.style.setProperty('--'+key,e.target.value);C['th.'+key]=e.target.value;if(document.body.classList.contains('lt'))applyLightVariant()}}});
@@ -235,14 +340,15 @@ function doRender(){
   document.title=S.name;
   $('#root').innerHTML=`<div id="bar"></div><div class="brandmark">✦</div>
   <div class="strip"><span>${E('ann',S.ann)}</span><span>${netLinks()}</span></div>
-  <header><a class="logo" href="#${S.tabs[0].id}"><i>${EI('logomark',S.mark)}</i>${E('brand',S.name)}</a><nav>${navLinks()}<button id="th" title="Light or dark">◐</button></nav></header>
+  <header><a class="logo" href="#${S.tabs[0].id}"><i>${EI('logomark',S.mark)}</i>${E('brand',S.name)}</a><nav>${navLinks()}<button id="th" title="Light or dark">◐</button><button id="cartBtn" title="Cart">🛒<span id="cartCount"></span></button></nav></header>
+  <div id="cartDrawer"></div><div id="cartScrim"></div>
   ${S.tabs.map(t=>`<main class="pg" id="t-${t.id}">${ED()?`<div class="btoolbar"><button class="addb" data-tab="${t.id}" type="button">+ Add block</button></div>`:''}${t.b.map((b,i)=>ED()?`<div class="bwrap">${R[b.k](b,t.id+'.'+i+'.')}<button class="xb" data-tab="${t.id}" data-idx="${i}" type="button">✕ Remove this block (${b.k})</button></div>`:R[b.k](b,t.id+'.'+i+'.')).join('')}</main>`).join('')}
   <main class="pg" id="t-admin">${admin?adminDash():adminGate()}</main>
   <section class="outro rv" data-big="${(S.mark||'✦')}"><div class="eyebrow">${S.name}</div><h2>${E('outro.h',OUTRO_COPY[S.id]||'Let\u2019s build what\u2019s next.')}</h2>${E('outro.p','Tell us what you need and we\u2019ll take it from there.','p')}<a class="btn mag" href="#${S.contact}">${E('outro.c','Get in touch')}</a></section>
   <footer class="rv"><div><h3>${E('f.n',S.name)}</h3>${E('f.t',S.tag,'p')}</div><div><b>${E('f.h','Our companies')}</b>${NET.filter(n=>n[2]!==false).map(n=>`<a href="${n[0]}">${n[1]}</a>`).join('')}</div><div><b>${E('f.h2','WhatsApp')}</b><span data-k="wa">${C.wa??'971500000000'}</span></div><small>${E('f.c','© FTL International. All rights reserved.')} &nbsp;<a href="#admin" id="adm">🔒 Admin</a></small></footer>
   <a id="tray" href="#${S.contact}"></a><a id="wa" href="#" target="_blank">WhatsApp</a><button id="top">↑</button>
   <div id="ab"><b>Editing</b><button id="sv">Save all</button><button id="ex">Exit</button></div>`;
-  wire();route();$$('.cv').forEach(fx);$$('.calc').forEach(calc);
+  wire();route();$$('.cv').forEach(fx);$$('.calc').forEach(calc);renderCartUI();
   if((location.hash||'').slice(1)=='admin'&&$('#adpanel'))fillAdPanel();
 }
 let lastGoodS=null;
@@ -365,6 +471,19 @@ function wire(){
     if(r.ok){if(sb)sb.from('leads').insert({site:S.id,name:d.get('name'),email:d.get('email'),phone:d.get('phone'),topic:d.get('topic'),message:d.get('message')});basket=[];sessionStorage.b='[]';tray();f.style.display='none';f.nextElementSibling.style.display='block'}else alert('Could not send. Try again.')});
   $$('.tilt').forEach(c=>{c.onmousemove=e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;c.style.transform=`perspective(700px) rotateY(${x*12}deg) rotateX(${-y*12}deg)`};c.onmouseleave=()=>c.style.transform=''});
   $('#th').onclick=()=>{const on=!document.body.classList.contains('lt');localStorage.lt=+on;document.body.classList.toggle('lt',on);if(on)applyLightVariant();else resetThemeVars()};
+  const cartBtn=$('#cartBtn');if(cartBtn)cartBtn.onclick=()=>{$('#cartDrawer').classList.toggle('open');$('#cartScrim').classList.toggle('open')};
+  const cartScrim=$('#cartScrim');if(cartScrim)cartScrim.onclick=()=>{$('#cartDrawer').classList.remove('open');$('#cartScrim').classList.remove('open')};
+  $$('.buy').forEach(b=>b.onclick=()=>{const p=PRODUCTS.find(x=>x.id===b.dataset.id);if(p){addToCart(p);b.textContent='Added ✓';setTimeout(()=>b.textContent='Add to cart',900)}});
+  $$('#checkoutForm').forEach(f=>f.onsubmit=async e=>{e.preventDefault();
+    if(!CART.length)return alert('Your cart is empty.');
+    const d=new FormData(f);
+    const order={site:S.id,customer_name:d.get('name'),phone:d.get('phone'),email:d.get('email')||null,address:d.get('address'),city:d.get('city'),emirate:d.get('emirate'),items:CART.map(i=>({id:i.id,name:i.name,price:i.price,qty:i.qty})),subtotal_aed:cartTotal(),payment_method:d.get('payment')||'cod',payment_status:'pending',order_status:'new',notes:d.get('notes')||null};
+    if(sb){
+      const{error}=await sb.from('orders').insert(order);
+      if(error)return alert('Could not place order: '+error.message);
+    }
+    clearCart();f.style.display='none';if(f.previousElementSibling)f.previousElementSibling.style.display='none';const okEl=f.closest('.checkout-wrap').nextElementSibling;if(okEl)okEl.style.display='block';
+  });
   $('#top').onclick=()=>scrollTo(0,0);
   $('#wa').onclick=e=>{e.target.href='https://wa.me/'+$('[data-k=wa]').textContent.replace(/\D/g,'')};
   $('#ex').onclick=()=>setEdit(false);
@@ -445,14 +564,16 @@ function playIntro(force){
 }
 (async()=>{try{
   if(sb){
-    const[{data:cd},{data:sd},{data:gd}]=await Promise.all([
+    const[{data:cd},{data:sd},{data:gd},{data:pd}]=await Promise.all([
       sb.from('site_content').select('*').eq('site',S.id),
       sb.from('site_structure').select('config').eq('site',S.id).maybeSingle(),
-      sb.from('site_structure').select('config').eq('site','_global').maybeSingle()
+      sb.from('site_structure').select('config').eq('site','_global').maybeSingle(),
+      sb.from('products').select('*').eq('site',S.id).eq('active',true).order('sort_order')
     ]);
     (cd||[]).forEach(r=>C[r.key]=r.value);
     if(sd&&sd.config)S=sd.config;
     if(gd&&gd.config&&gd.config.net)NET=gd.config.net;
+    if(pd)PRODUCTS=pd;
   }else{
     C=JSON.parse(localStorage['ftl_'+S.id]||'{}');
     const ls=localStorage['ftl_struct_'+S.id];if(ls)try{S=JSON.parse(ls)}catch(e){}
