@@ -33,14 +33,42 @@ function openCheckout(){
   renderCheckoutSummary();
 }
 function closeCheckout(){$('#checkoutModal').classList.remove('open');$('#checkoutScrim').classList.remove('open')}
+async function checkPaymentReturn(){
+  const u=new URL(location.href);
+  const payState=u.searchParams.get('ftl_pay');
+  const orderId=u.searchParams.get('ftl_order');
+  if(!payState||!orderId)return;
+  history.replaceState(null,'',location.pathname+location.hash);
+  $('#checkoutModal').classList.add('open');$('#checkoutScrim').classList.add('open');
+  const cw=$('.checkout-wrap');if(cw)cw.style.display='none';
+  const pend=$('#orderPending'),ok=$('#orderOk'),errEl=$('#orderErr');
+  if(payState==='cancel'){if(errEl){errEl.textContent='Payment was cancelled. Your cart is still saved — you can try again.';errEl.style.display='block'}return}
+  if(payState==='failed'){if(errEl){errEl.textContent='Payment failed. Please try again or use a different card.';errEl.style.display='block'}return}
+  if(pend){pend.textContent='Confirming your payment…';pend.style.display='block'}
+  if(!sb)return;
+  for(let i=0;i<12;i++){
+    const{data}=await sb.from('orders').select('payment_status').eq('id',orderId).maybeSingle();
+    if(data&&data.payment_status==='paid'){
+      clearCart();
+      if(pend)pend.style.display='none';
+      if(ok){ok.style.display='block'}
+      return;
+    }
+    await new Promise(r=>setTimeout(r,1500));
+  }
+  if(pend)pend.style.display='none';
+  if(errEl){errEl.textContent='Still confirming your payment. If this takes more than a minute, contact us with your order reference: '+orderId;errEl.style.display='block'}
+}
 function checkoutModalHTML(){
   return `<button class="modal-close" id="closeCheckout" type="button">✕</button>
   <h2>Checkout</h2>
   <div class="checkout-wrap">
-  <form class="cf" id="checkoutForm"><input name="name" placeholder="Full name" required><input name="phone" placeholder="Phone (WhatsApp)" required><input name="email" type="email" placeholder="Email (optional)"><input name="address" placeholder="Address" required><input name="city" placeholder="City / Emirate" required><select name="emirate"><option>Dubai</option><option>Abu Dhabi</option><option>Sharjah</option><option>Ajman</option><option>Ras Al Khaimah</option><option>Fujairah</option><option>Umm Al Quwain</option></select><label style="display:flex;align-items:center;gap:8px;margin:10px 0"><input type="radio" name="payment" value="cod" checked style="width:auto"> Cash on delivery</label><textarea name="notes" rows="3" placeholder="Delivery notes (optional)"></textarea><button class="btn" type="submit">Place order</button></form>
+  <form class="cf" id="checkoutForm"><input name="name" placeholder="Full name" required><input name="phone" placeholder="Phone (WhatsApp)" required><input name="email" type="email" placeholder="Email (optional)"><input name="address" placeholder="Address" required><input name="city" placeholder="City / Emirate" required><select name="emirate"><option>Dubai</option><option>Abu Dhabi</option><option>Sharjah</option><option>Ajman</option><option>Ras Al Khaimah</option><option>Fujairah</option><option>Umm Al Quwain</option></select><p style="color:var(--mut);font-size:.85rem;margin:8px 0">🔒 Secure card payment via Ziina — you'll be taken to a payment page after this step.</p><textarea name="notes" rows="3" placeholder="Delivery notes (optional)"></textarea><button class="btn" type="submit" id="checkoutSubmitBtn">Continue to payment</button></form>
   <div class="checkout-summary"><h3>Order summary</h3><div id="checkoutSummary"></div></div>
   </div>
-  <div class="ok" id="orderOk">${E('checkout.ok','Thanks! Your order is confirmed — we’ll contact you shortly to arrange delivery.')}</div>`;
+  <div class="ok" id="orderOk" style="display:none">${E('checkout.ok','Thanks! Your order is confirmed — we’ll contact you shortly to arrange delivery.')}</div>
+  <div class="ok" id="orderPending" style="display:none">Redirecting you to the secure payment page…</div>
+  <div class="err" id="orderErr" style="display:none;color:#ff6b6b;margin-top:12px"></div>`;
 }
 const ED=()=>document.body.classList.contains('edit');
 const E=(k,d,t='span')=>`<${t} data-k="${k}">${C[k]??d}</${t}>`;
@@ -496,15 +524,30 @@ function wire(){
   $$('.buy').forEach(b=>b.onclick=()=>{const p=PRODUCTS.find(x=>x.id===b.dataset.id);if(p){addToCart(p);b.textContent='Added ✓';setTimeout(()=>b.textContent='Add to cart',900)}});
   $$('#checkoutForm').forEach(f=>f.onsubmit=async e=>{e.preventDefault();
     if(!CART.length)return alert('Your cart is empty.');
+    const errEl=$('#orderErr');if(errEl){errEl.style.display='none';errEl.textContent=''}
+    const btn=$('#checkoutSubmitBtn');if(btn){btn.disabled=true;btn.textContent='Processing…'}
     const d=new FormData(f);
-    const order={site:S.id,customer_name:d.get('name'),phone:d.get('phone'),email:d.get('email')||null,address:d.get('address'),city:d.get('city'),emirate:d.get('emirate'),items:CART.map(i=>({id:i.id,name:i.name,price:i.price,qty:i.qty})),subtotal_aed:cartTotal(),payment_method:d.get('payment')||'cod',payment_status:'pending',order_status:'new',notes:d.get('notes')||null};
-    if(sb){
-      const{error}=await sb.from('orders').insert(order);
-      if(error)return alert('Could not place order: '+error.message);
+    const order={site:S.id,customer_name:d.get('name'),phone:d.get('phone'),email:d.get('email')||null,address:d.get('address'),city:d.get('city'),emirate:d.get('emirate'),items:CART.map(i=>({id:i.id,name:i.name,price:i.price,qty:i.qty})),subtotal_aed:cartTotal(),payment_method:'card',payment_status:'pending',order_status:'awaiting_payment',notes:d.get('notes')||null};
+    try{
+      if(!sb)throw new Error('Payments are not configured yet.');
+      const{data:inserted,error}=await sb.from('orders').insert(order).select().single();
+      if(error)throw new Error(error.message);
+      const payRes=await fetch(G.SUPABASE_URL+'/functions/v1/create-payment',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','Authorization':'Bearer '+G.SUPABASE_KEY,'apikey':G.SUPABASE_KEY},
+        body:JSON.stringify({order_id:inserted.id,return_url:location.origin+location.pathname})
+      });
+      const payJson=await payRes.json();
+      if(!payRes.ok||!payJson.redirect_url)throw new Error(payJson.error||'Could not start payment.');
+      const cw=$('.checkout-wrap');if(cw)cw.style.display='none';
+      const pend=$('#orderPending');if(pend)pend.style.display='block';
+      window.location.href=payJson.redirect_url;
+      return;
+    }catch(err){
+      if(btn){btn.disabled=false;btn.textContent='Continue to payment'}
+      if(errEl){errEl.textContent='Could not place order: '+err.message;errEl.style.display='block'}
+      return;
     }
-    clearCart();
-    const cw=$('.checkout-wrap');if(cw)cw.style.display='none';
-    const ok=$('#orderOk');if(ok)ok.style.display='block';
   });
   $('#top').onclick=()=>scrollTo(0,0);
   $('#wa').onclick=e=>{e.target.href='https://wa.me/'+$('[data-k=wa]').textContent.replace(/\D/g,'')};
@@ -601,5 +644,5 @@ function playIntro(force){
     const ls=localStorage['ftl_struct_'+S.id];if(ls)try{S=JSON.parse(ls)}catch(e){}
     const ln=localStorage.ftl_net;if(ln)try{NET=JSON.parse(ln)}catch(e){}
   }
-}catch(e){console.error(e)}NET=NET.map(n=>[normNetHref(n[0]),n[1],n[2]]);playIntro();render()})();
+}catch(e){console.error(e)}NET=NET.map(n=>[normNetHref(n[0]),n[1],n[2]]);playIntro();render();checkPaymentReturn()})();
 })();
