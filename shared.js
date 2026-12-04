@@ -27,8 +27,52 @@ const normNetHref=h=>{if(!h)return h;let x=h.replace(/^\/+/,'').replace(/\.html$
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 let S=window.SITE,NET=DEF_NET,C={},admin=false,CODE='',adPanel='edit',basket=JSON.parse(sessionStorage.getItem('b')||'[]');
 let PRODUCTS=[],CART=JSON.parse(localStorage.getItem('ftl_cart_'+(window.SITE&&window.SITE.id))||'[]');
+let USER=null,cartPushTimer=null,cartSyncing=false;
 const AED=n=>'AED '+(+n||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
-function saveCart(){localStorage.setItem('ftl_cart_'+S.id,JSON.stringify(CART))}
+function saveCart(){localStorage.setItem('ftl_cart_'+S.id,JSON.stringify(CART));pushCartToCloud()}
+function mergeCarts(a,b){const map={};[...a,...b].forEach(i=>{if(map[i.id])map[i.id].qty=Math.max(map[i.id].qty,i.qty);else map[i.id]={...i}});return Object.values(map)}
+function pushCartToCloud(){
+  if(!USER||!sb||cartSyncing)return;
+  clearTimeout(cartPushTimer);
+  cartPushTimer=setTimeout(()=>{
+    sb.from('carts').upsert({user_id:USER.id,site:S.id,items:CART,updated_at:new Date().toISOString()},{onConflict:'user_id,site'});
+  },500);
+}
+async function syncCartFromCloud(){
+  if(!USER||!sb)return;
+  cartSyncing=true;
+  try{
+    const{data}=await sb.from('carts').select('items').eq('user_id',USER.id).eq('site',S.id).maybeSingle();
+    const cloud=(data&&data.items)||[];
+    CART=mergeCarts(CART,cloud);
+    localStorage.setItem('ftl_cart_'+S.id,JSON.stringify(CART));
+    renderCartUI();
+  }catch(e){console.error(e)}
+  cartSyncing=false;
+  pushCartToCloud();
+}
+async function initAuth(){
+  if(!sb)return;
+  const{data:{session}}=await sb.auth.getSession();
+  USER=session?session.user:null;
+  if(USER)await syncCartFromCloud();
+  renderAccountUI();
+  sb.auth.onAuthStateChange(async(event,session)=>{
+    USER=session?session.user:null;
+    if(event==='SIGNED_IN')await syncCartFromCloud();
+    renderAccountUI();
+  });
+}
+function renderAccountUI(){
+  const lo=$('#acctLoggedOut'),li=$('#acctLoggedIn');
+  if(lo&&li){
+    if(USER){lo.style.display='none';li.style.display='block';const em=$('#acctEmail');if(em)em.textContent=USER.email||USER.phone||'your account'}
+    else{lo.style.display='block';li.style.display='none'}
+  }
+  const ab=$('#acctBtn');if(ab)ab.classList.toggle('on',!!USER);
+}
+function openAccount(){const m=$('#acctModal'),s=$('#acctScrim');if(m&&s){m.classList.add('open');s.classList.add('open');renderAccountUI()}}
+function closeAccount(){const m=$('#acctModal'),s=$('#acctScrim');if(m&&s){m.classList.remove('open');s.classList.remove('open')}}
 function cartCount(){return CART.reduce((n,i)=>n+i.qty,0)}
 function cartTotal(){return CART.reduce((n,i)=>n+i.qty*i.price,0)}
 function addToCart(p){const row=CART.find(i=>i.id===p.id);if(row)row.qty++;else CART.push({id:p.id,name:p.name,price:+p.price_aed,img:p.image_url||'',qty:1});saveCart();renderCartUI()}
@@ -46,7 +90,7 @@ function renderCheckoutSummary(){
   const cs=$('#checkoutSummary');if(!cs)return;
   cs.innerHTML=CART.length?`${CART.map(i=>`<div class="cart-row"><span>${i.qty}× ${i.name}</span><b>${AED(i.qty*i.price)}</b></div>`).join('')}<div class="cart-total"><span>Total</span><b>${AED(cartTotal())}</b></div>`:'<p style="color:var(--mut)">Your cart is empty — add something from the Shop tab first.</p>';
 }
-function openCheckout(){
+async function openCheckout(){
   if(!CART.length)return alert('Your cart is empty.');
   SFX.open();
   $('#cartDrawer').classList.remove('open');$('#cartScrim').classList.remove('open');
@@ -54,6 +98,13 @@ function openCheckout(){
   const ok=$('#orderOk');if(ok)ok.style.display='none';
   $('#checkoutModal').classList.add('open');$('#checkoutScrim').classList.add('open');
   renderCheckoutSummary();
+  if(USER&&sb){
+    const{data}=await sb.from('customers').select('*').eq('user_id',USER.id).maybeSingle();
+    if(data){
+      const f=$('#checkoutForm');
+      if(f){['name','phone','email','address','city'].forEach(k=>{if(data[k]&&f.elements[k]&&!f.elements[k].value)f.elements[k].value=data[k]});if(data.emirate&&f.elements.emirate)f.elements.emirate.value=data.emirate}
+    }
+  }
 }
 function closeCheckout(){$('#checkoutModal').classList.remove('open');$('#checkoutScrim').classList.remove('open')}
 async function checkPaymentReturn(){
@@ -90,6 +141,7 @@ function checkoutModalHTML(){
   <form class="cf" id="checkoutForm"><input name="name" placeholder="Full name" required><input name="phone" placeholder="Phone (WhatsApp)" required><input name="email" type="email" placeholder="Email (optional)"><input name="address" placeholder="Address" required><input name="city" placeholder="City / Emirate" required><select name="emirate"><option>Dubai</option><option>Abu Dhabi</option><option>Sharjah</option><option>Ajman</option><option>Ras Al Khaimah</option><option>Fujairah</option><option>Umm Al Quwain</option></select><p style="color:var(--mut);font-size:.85rem;margin:8px 0">🔒 Secure card payment via Ziina — you'll be taken to a payment page after this step.</p><textarea name="notes" rows="3" placeholder="Delivery notes (optional)"></textarea><button class="btn" type="submit" id="checkoutSubmitBtn">Continue to payment</button></form>
   <div class="checkout-summary"><h3>Order summary</h3><div id="checkoutSummary"></div></div>
   </div>
+  <div id="ziinaEmbed" style="display:none"></div>
   <div class="ok" id="orderOk" style="display:none">${E('checkout.ok','Thanks! Your order is confirmed — we’ll contact you shortly to arrange delivery.')}</div>
   <div class="ok" id="orderPending" style="display:none">Redirecting you to the secure payment page…</div>
   <div class="err" id="orderErr" style="display:none;color:#ff6b6b;margin-top:12px"></div>`;
@@ -409,8 +461,23 @@ function doRender(){
   document.title=S.name;
   $('#root').innerHTML=`<div id="bar"></div><div class="brandmark">✦</div>
   <div class="strip"><span>${E('ann',S.ann)}</span><span>${netLinks()}</span></div>
-  <header><a class="logo" href="#${S.tabs[0].id}"><i>${EI('logomark',S.mark)}</i>${E('brand',S.name)}</a><nav>${navLinks()}<button id="th" title="Light or dark">◐</button><button id="sfxBtn" title="Sound on/off">${sfxOn()?'🔊':'🔇'}</button><button id="cartBtn" title="Cart">🛒<span id="cartCount"></span></button></nav></header>
+  <header><a class="logo" href="#${S.tabs[0].id}"><i>${EI('logomark',S.mark)}</i>${E('brand',S.name)}</a><nav>${navLinks()}<button id="th" title="Light or dark">◐</button><button id="sfxBtn" title="Sound on/off">${sfxOn()?'🔊':'🔇'}</button><button id="acctBtn" title="Account">👤</button><button id="cartBtn" title="Cart">🛒<span id="cartCount"></span></button></nav></header>
   <div id="cartDrawer"></div><div id="cartScrim"></div>
+  <div id="acctScrim"></div><div id="acctModal">
+    <button class="modal-close" id="closeAcct" type="button">✕</button>
+    <h2>Account</h2>
+    <div id="acctLoggedOut">
+      <button class="btn" id="googleLoginBtn" type="button" style="width:100%;margin-bottom:10px">Continue with Google</button>
+      <p style="color:var(--mut);font-size:.85rem;margin:14px 0 6px">or sign in with email</p>
+      <form id="magicLinkForm" class="cf"><input name="email" type="email" placeholder="Email address" required><button class="btn" type="submit" style="width:100%">Send sign-in link</button></form>
+      <p id="magicLinkMsg" style="color:var(--mut);font-size:.85rem;margin-top:8px"></p>
+    </div>
+    <div id="acctLoggedIn" style="display:none">
+      <p>Signed in as <b id="acctEmail"></b></p>
+      <p style="color:var(--mut);font-size:.85rem">Your cart, orders and address now sync across your devices.</p>
+      <button class="btn" id="logoutBtn" type="button" style="width:100%;margin-top:10px">Log out</button>
+    </div>
+  </div>
   <div id="checkoutScrim"></div><div id="checkoutModal">${checkoutModalHTML()}</div>
   ${S.tabs.map(t=>`<main class="pg" id="t-${t.id}">${ED()?`<div class="btoolbar"><button class="addb" data-tab="${t.id}" type="button">+ Add block</button></div>`:''}${t.b.map((b,i)=>ED()?`<div class="bwrap">${R[b.k](b,t.id+'.'+i+'.')}<button class="xb" data-tab="${t.id}" data-idx="${i}" type="button">✕ Remove this block (${b.k})</button></div>`:R[b.k](b,t.id+'.'+i+'.')).join('')}</main>`).join('')}
   <main class="pg" id="t-admin">${admin?adminDash():adminGate()}</main>
@@ -546,6 +613,12 @@ function wire(){
   const cartBtn=$('#cartBtn');if(cartBtn)cartBtn.onclick=()=>{const opening=!$('#cartDrawer').classList.contains('open');$('#cartDrawer').classList.toggle('open');$('#cartScrim').classList.toggle('open');opening?SFX.open():SFX.close()};
   const cartScrim=$('#cartScrim');if(cartScrim)cartScrim.onclick=()=>{$('#cartDrawer').classList.remove('open');$('#cartScrim').classList.remove('open');SFX.close()};
   const closeBtn=$('#closeCheckout');if(closeBtn)closeBtn.onclick=()=>{SFX.close();closeCheckout()};
+  const acctBtn=$('#acctBtn');if(acctBtn)acctBtn.onclick=()=>{SFX.open();openAccount()};
+  const closeAcctBtn=$('#closeAcct');if(closeAcctBtn)closeAcctBtn.onclick=()=>{SFX.close();closeAccount()};
+  const acctScrim=$('#acctScrim');if(acctScrim)acctScrim.onclick=()=>{SFX.close();closeAccount()};
+  const googleBtn=$('#googleLoginBtn');if(googleBtn)googleBtn.onclick=async()=>{if(!sb)return alert('Accounts are not configured yet.');await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname+location.hash}})};
+  const mlForm=$('#magicLinkForm');if(mlForm)mlForm.onsubmit=async e=>{e.preventDefault();if(!sb)return;const email=new FormData(mlForm).get('email');const msg=$('#magicLinkMsg');if(msg)msg.textContent='Sending…';const{error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname+location.hash}});if(msg)msg.textContent=error?error.message:'Check your email for a sign-in link.'};
+  const logoutBtn=$('#logoutBtn');if(logoutBtn)logoutBtn.onclick=async()=>{if(sb)await sb.auth.signOut();USER=null;renderAccountUI();closeAccount()};
   const checkoutScrim=$('#checkoutScrim');if(checkoutScrim)checkoutScrim.onclick=()=>{SFX.close();closeCheckout()};
   $$('.buy').forEach(b=>b.onclick=()=>{const p=PRODUCTS.find(x=>x.id===b.dataset.id);if(p){addToCart(p);b.textContent='Added ✓';setTimeout(()=>b.textContent='Add to cart',900);SFX.add()}});
   $$('#checkoutForm').forEach(f=>f.onsubmit=async e=>{e.preventDefault();
@@ -566,6 +639,20 @@ function wire(){
       const payJson=await payRes.json();
       if(!payRes.ok||!payJson.redirect_url)throw new Error(payJson.error||'Could not start payment.');
       const cw=$('.checkout-wrap');if(cw)cw.style.display='none';
+      if(payJson.embedded_url){
+        const box=$('#ziinaEmbed');
+        box.style.display='block';
+        box.innerHTML=`<iframe src="${payJson.embedded_url}?version=latest" style="width:100%;max-width:500px;height:780px;border:0;display:block;margin:0 auto" allow="payment"></iframe><p style="text-align:center;margin-top:10px;font-size:.85rem"><a href="${payJson.redirect_url}" style="color:var(--mut)">Trouble loading the payment form? Pay in a new tab instead →</a></p>`;
+        for(let i=0;i<160;i++){
+          await new Promise(r=>setTimeout(r,1500));
+          const{data:payStatus}=await sb.rpc('get_order_payment_status',{p_id:orderId});
+          if(payStatus==='paid'){box.style.display='none';clearCart();const ok=$('#orderOk');if(ok)ok.style.display='block';SFX.success();return}
+          if(payStatus==='failed'){box.style.display='none';if(errEl){errEl.textContent='Payment failed. Please try again or use a different card.';errEl.style.display='block'}SFX.error();return}
+        }
+        box.style.display='none';
+        if(errEl){errEl.textContent='Still confirming your payment. If this takes more than a minute, contact us with your order reference: '+orderId;errEl.style.display='block'}
+        return;
+      }
       const pend=$('#orderPending');if(pend)pend.style.display='block';
       SFX.success();
       window.location.href=payJson.redirect_url;
@@ -673,5 +760,5 @@ function playIntro(force){
     const ls=localStorage['ftl_struct_'+S.id];if(ls)try{S=JSON.parse(ls)}catch(e){}
     const ln=localStorage.ftl_net;if(ln)try{NET=JSON.parse(ln)}catch(e){}
   }
-}catch(e){console.error(e)}NET=NET.map(n=>[normNetHref(n[0]),n[1],n[2]]);playIntro();render();checkPaymentReturn()})();
+}catch(e){console.error(e)}NET=NET.map(n=>[normNetHref(n[0]),n[1],n[2]]);playIntro();render();checkPaymentReturn();initAuth()})();
 })();
