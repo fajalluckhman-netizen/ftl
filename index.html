@@ -108,8 +108,8 @@ section.chband .eyebrow{color:var(--ac)}
 section.chband .eyebrow:before{background:var(--ac)}
 @media(prefers-reduced-motion:reduce){.brandmark{animation:none}}
 
-#th{border:0;background:none;color:var(--ink);cursor:pointer;font-size:1.05rem;padding:6px 10px;border-radius:99px}
-#th:hover{background:var(--ink);color:var(--bg)}
+#th,#sfxBtn{border:0;background:none;color:var(--ink);cursor:pointer;font-size:1.05rem;padding:6px 10px;border-radius:99px}
+#th:hover,#sfxBtn:hover{background:var(--ink);color:var(--bg)}
 .curtain{position:fixed;inset:0;z-index:999;background:radial-gradient(circle at 50% 40%,var(--bg2) 0%,var(--bg) 72%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;opacity:1;transition:opacity .75s ease,transform .75s ease}
 .curtain .cmk{font-size:2.6rem;color:var(--ac);transform:scale(.35);opacity:0;transition:transform .65s cubic-bezier(.2,.8,.3,1.15),opacity .5s ease;display:flex;align-items:center;justify-content:center;font-family:var(--f1);font-weight:800}
 .curtain .cmk.cmki{width:72px;height:72px;border-radius:16px;overflow:hidden;background:#ffffff12}
@@ -130,7 +130,7 @@ section.chband .eyebrow:before{background:var(--ac)}
 </head>
 <body>
 <div id="bar"></div><div id="glow"></div><div class="brandmark">✦</div>
-<header><a class="logo" href="#home"><i id="lgi"></i><span data-k="brand.name">International</span></a><nav id="nav"></nav><button id="th" title="Light or dark">◐</button></header>
+<header><a class="logo" href="#home"><i id="lgi"></i><span data-k="brand.name">International</span></a><nav id="nav"></nav><button id="th" title="Light or dark">◐</button><button id="sfxBtn" title="Sound on/off">🔊</button></header>
 <main id="app"></main>
 <footer id="ft"></footer>
 <div id="ab">
@@ -139,6 +139,27 @@ section.chband .eyebrow:before{background:var(--ac)}
 </div>
 
 <script>
+let actx=null;
+function sfxCtx(){if(!actx){try{actx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(actx&&actx.state==='suspended')actx.resume().catch(()=>{});return actx}
+function sfxOn(){return localStorage.ftl_sfx!=='0'}
+function tone(freq,dur,type,vol,delay){
+  if(!sfxOn())return;const ctx=sfxCtx();if(!ctx)return;
+  const t0=ctx.currentTime+(delay||0),osc=ctx.createOscillator(),g=ctx.createGain();
+  osc.type=type||'sine';osc.frequency.setValueAtTime(freq,t0);
+  g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol??0.1,t0+0.008);g.gain.exponentialRampToValueAtTime(0.0001,t0+(dur||0.12));
+  osc.connect(g);g.connect(ctx.destination);osc.start(t0);osc.stop(t0+(dur||0.12)+0.03);
+}
+const SFX={
+  click:()=>tone(720,0.07,'sine',0.07),
+  nav:()=>tone(600,0.05,'sine',0.055),
+  add:()=>{tone(660,0.09,'triangle',0.09);tone(880,0.11,'triangle',0.08,0.07)},
+  open:()=>tone(420,0.1,'sine',0.07),
+  close:()=>tone(320,0.09,'sine',0.06),
+  success:()=>{tone(523.25,0.12,'triangle',0.09);tone(659.25,0.12,'triangle',0.09,0.1);tone(783.99,0.18,'triangle',0.09,0.2)},
+  error:()=>{tone(220,0.16,'sawtooth',0.07);tone(170,0.22,'sawtooth',0.07,0.12)},
+  tap:()=>tone(540,0.06,'sine',0.06)
+};
+addEventListener('pointerdown',()=>sfxCtx(),{once:true});
 /* ===== CONFIG: fill these in ===== */
 const {SUPABASE_URL,SUPABASE_KEY,FORMSPREE_ID}=window.FTL; // keys live in config.js
 /* ================================= */
@@ -158,7 +179,7 @@ function resetThemeVars(){document.documentElement.style.removeProperty('--ink')
 const famName=v=>{const m=/^['"]?([^'",]+)/.exec(v||'');return m?m[1]:''};
 function loadGFont(fam){if(!fam)return;const id='gf-'+fam.replace(/\s+/g,'-');if(document.getElementById(id))return;const l=document.createElement('link');l.id=id;l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+encodeURIComponent(fam).replace(/%20/g,'+')+':wght@400;500;600;700;800&display=swap';document.head.appendChild(l)}
 function applyFonts(){const dv=k=>getComputedStyle(document.documentElement).getPropertyValue('--'+k).trim();loadGFont(famName(dv('f1')));loadGFont(famName(dv('f2')))}
-async function persistContent(msg){if(sb&&CODE){const{error}=await sb.rpc('save_content',{p_site:'main',p_items:C,p_code:CODE});if(msg)alert(error?error.message:msg)}else if(sb){if(msg)alert('Enter the admin code again (session expired).')}else{localStorage.setItem('ftl',JSON.stringify(C));if(msg)alert(msg+' (saved in this browser - demo mode)')}}
+async function persistContent(msg){if(sb&&CODE){const{error}=await sb.rpc('save_content',{p_site:'main',p_items:C,p_code:CODE});error?SFX.error():SFX.success();if(msg)alert(error?error.message:msg)}else if(sb){SFX.error();if(msg)alert('Enter the admin code again (session expired).')}else{localStorage.setItem('ftl',JSON.stringify(C));SFX.success();if(msg)alert(msg+' (saved in this browser - demo mode)')}}
 const FONT_HEAD_OPTS=[['Libre Franklin','Libre Franklin \u2014 editorial'],['Sora','Sora \u2014 modern & clean'],['Space Grotesk','Space Grotesk \u2014 technical'],['Plus Jakarta Sans','Plus Jakarta Sans \u2014 friendly professional'],['Outfit','Outfit \u2014 minimal geometric'],['Archivo','Archivo \u2014 strong & structural'],['Lexend','Lexend \u2014 clear & confident'],['DM Sans','DM Sans \u2014 neutral professional'],['Fraunces','Fraunces \u2014 elegant serif']];
 const FONT_BODY_OPTS=[['Inter','Inter'],['Manrope','Manrope'],['Plus Jakarta Sans','Plus Jakarta Sans'],['Public Sans','Public Sans'],['DM Sans','DM Sans']];
 function playIntro(force){
@@ -462,25 +483,27 @@ function route(){
   scrollTo(0,0);if(pg=='divisions')tab(dpOn);scan()
 }
 function wire(){
-  $$('[data-go]').forEach(e=>e.onclick=ev=>{ev.preventDefault();if(isAdmin&&document.body.classList.contains('edit')&&e.closest('.pc'))return;tab(+e.dataset.go);location.hash='divisions'});
-  $$('.tab').forEach(b=>b.onclick=()=>tab(+b.dataset.tab));
-  $$('[data-q]').forEach(b=>b.onclick=()=>{if(document.body.classList.contains('edit'))return;const[i,j]=b.dataset.q.split('|');$('#cd').selectedIndex=+i;$('#cm').value='I am interested in: '+b.textContent.trim()+'. ';location.hash='contact';setTimeout(()=>$('#cm').focus(),300)});
-  $$('.tc').forEach(c=>c.onclick=e=>{if(!document.body.classList.contains('edit')&&!e.target.closest('.del'))c.classList.toggle('fl')});
+  $$('[data-go]').forEach(e=>e.onclick=ev=>{ev.preventDefault();if(isAdmin&&document.body.classList.contains('edit')&&e.closest('.pc'))return;SFX.nav();tab(+e.dataset.go);location.hash='divisions'});
+  $$('.tab').forEach(b=>b.onclick=()=>{SFX.tap();tab(+b.dataset.tab)});
+  $$('[data-q]').forEach(b=>b.onclick=()=>{if(document.body.classList.contains('edit'))return;SFX.add();const[i,j]=b.dataset.q.split('|');$('#cd').selectedIndex=+i;$('#cm').value='I am interested in: '+b.textContent.trim()+'. ';location.hash='contact';setTimeout(()=>$('#cm').focus(),300)});
+  $$('.tc').forEach(c=>c.onclick=e=>{if(!document.body.classList.contains('edit')&&!e.target.closest('.del')){SFX.click();c.classList.toggle('fl')}});
+  $$('nav a').forEach(a=>a.addEventListener('click',()=>SFX.nav()));
   $$('[data-del]').forEach(b=>b.onclick=e=>{e.stopPropagation();pullTeam();team.splice(+b.dataset.del,1);$('#tg').innerHTML=teamHTML();wire();setEdit(true)});
   $$('.tilt').forEach(c=>{c.onmousemove=e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;c.style.transform=`perspective(700px) rotateY(${x*14}deg) rotateX(${-y*14}deg)`};c.onmouseleave=()=>c.style.transform=''});
   $$('.mag').forEach(b=>{b.onmousemove=e=>{const r=b.getBoundingClientRect();b.style.transform=`translate(${(e.clientX-r.left-r.width/2)*.25}px,${(e.clientY-r.top-r.height/2)*.25}px)`};b.onmouseleave=()=>b.style.transform=''});
   $$('.adt').forEach(b=>b.onclick=()=>{adPanel=b.dataset.p;$$('.adt').forEach(x=>x.classList.toggle('on',x==b));fillAdPanel()});
-  const thBtn=$('#th');if(thBtn)thBtn.onclick=()=>{const on=!document.body.classList.contains('lt');localStorage.lt=+on;document.body.classList.toggle('lt',on);if(on)applyLightVariant();else resetThemeVars()};
-  const lockBtn=$('#lockBtn');if(lockBtn)lockBtn.onclick=()=>{CODE='';isAdmin=false;setEdit(false);render();route()};
+  const thBtn=$('#th');if(thBtn)thBtn.onclick=()=>{SFX.click();const on=!document.body.classList.contains('lt');localStorage.lt=+on;document.body.classList.toggle('lt',on);if(on)applyLightVariant();else resetThemeVars()};
+  const sfxBtn=$('#sfxBtn');if(sfxBtn){sfxBtn.textContent=sfxOn()?'🔊':'🔇';sfxBtn.onclick=()=>{const on=!sfxOn();localStorage.ftl_sfx=on?'1':'0';sfxBtn.textContent=on?'🔊':'🔇';if(on)SFX.click()}}
+  const lockBtn=$('#lockBtn');if(lockBtn)lockBtn.onclick=()=>{SFX.click();CODE='';isAdmin=false;setEdit(false);render();route()};
   const pinEl=$('#pin');
   if(pinEl){
     const unlock=()=>{
       const code=$('#pin').value;if(!code)return;
       if(!sb)return alert("Can't verify right now - the backend hasn't loaded. Check your connection and try again.");
       sb.rpc('verify_admin',{p_code:code}).then(({data,error})=>{
-        if(error||!data)return alert('Wrong code.');
-        CODE=code;isAdmin=true;render();route();
-      }).catch(()=>alert('Could not reach the backend. Try again.'));
+        if(error||!data){SFX.error();return alert('Wrong code.')}
+        SFX.success();CODE=code;isAdmin=true;render();route();
+      }).catch(()=>{SFX.error();alert('Could not reach the backend. Try again.')});
     };
     $('#unlockBtn').onclick=unlock;
     pinEl.onkeydown=e=>{if(e.key=='Enter')unlock()};
@@ -488,7 +511,7 @@ function wire(){
   $('#cf').onsubmit=async e=>{e.preventDefault();const f=e.target;
     if(!FORMSPREE_ID){alert('Add your Formspree ID in the CONFIG block first.');return}
     const r=await fetch('https://formspree.io/f/'+FORMSPREE_ID,{method:'POST',body:new FormData(f),headers:{Accept:'application/json'}});
-    if(r.ok){if(sb){const d=new FormData(f);sb.from('leads').insert({site:'main',name:d.get('name'),email:d.get('email'),phone:d.get('phone'),topic:d.get('division'),message:d.get('message')})}f.style.display='none';$('#ok').style.display='block'}else alert('Could not send. Please try again.')};
+    if(r.ok){if(sb){const d=new FormData(f);sb.from('leads').insert({site:'main',name:d.get('name'),email:d.get('email'),phone:d.get('phone'),topic:d.get('division'),message:d.get('message')})}f.style.display='none';$('#ok').style.display='block';SFX.success()}else{SFX.error();alert('Could not send. Please try again.')}};
   const w=['speed','trust','scale','certainty'];let wi=0;clearInterval(window._r);
   window._r=setInterval(()=>{const r=$('#rot span');if(r&&!document.body.classList.contains('edit')){r.textContent=w[++wi%w.length]}},2200);
   if((location.hash||'').slice(1)=='admin')fillAdPanel();
