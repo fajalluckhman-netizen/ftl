@@ -141,7 +141,6 @@ function checkoutModalHTML(){
   <form class="cf" id="checkoutForm"><input name="name" placeholder="Full name" required><input name="phone" placeholder="Phone (WhatsApp)" required><input name="email" type="email" placeholder="Email (optional)"><input name="address" placeholder="Address" required><input name="city" placeholder="City / Emirate" required><select name="emirate"><option>Dubai</option><option>Abu Dhabi</option><option>Sharjah</option><option>Ajman</option><option>Ras Al Khaimah</option><option>Fujairah</option><option>Umm Al Quwain</option></select><p style="color:var(--mut);font-size:.85rem;margin:8px 0">🔒 Secure card payment via Ziina — you'll be taken to a payment page after this step.</p><textarea name="notes" rows="3" placeholder="Delivery notes (optional)"></textarea><button class="btn" type="submit" id="checkoutSubmitBtn">Continue to payment</button></form>
   <div class="checkout-summary"><h3>Order summary</h3><div id="checkoutSummary"></div></div>
   </div>
-  <div id="ziinaEmbed" style="display:none"></div>
   <div class="ok" id="orderOk" style="display:none">${E('checkout.ok','Thanks! Your order is confirmed — we’ll contact you shortly to arrange delivery.')}</div>
   <div class="ok" id="orderPending" style="display:none">Redirecting you to the secure payment page…</div>
   <div class="err" id="orderErr" style="display:none;color:#ff6b6b;margin-top:12px"></div>`;
@@ -639,20 +638,6 @@ function wire(){
       const payJson=await payRes.json();
       if(!payRes.ok||!payJson.redirect_url)throw new Error(payJson.error||'Could not start payment.');
       const cw=$('.checkout-wrap');if(cw)cw.style.display='none';
-      if(payJson.embedded_url){
-        const box=$('#ziinaEmbed');
-        box.style.display='block';
-        box.innerHTML=`<iframe src="${payJson.embedded_url}?version=latest" style="width:100%;max-width:500px;height:780px;border:0;display:block;margin:0 auto" allow="payment"></iframe><p style="text-align:center;margin-top:10px;font-size:.85rem"><a href="${payJson.redirect_url}" style="color:var(--mut)">Trouble loading the payment form? Pay in a new tab instead →</a></p>`;
-        for(let i=0;i<160;i++){
-          await new Promise(r=>setTimeout(r,1500));
-          const{data:payStatus}=await sb.rpc('get_order_payment_status',{p_id:orderId});
-          if(payStatus==='paid'){box.style.display='none';clearCart();const ok=$('#orderOk');if(ok)ok.style.display='block';SFX.success();return}
-          if(payStatus==='failed'){box.style.display='none';if(errEl){errEl.textContent='Payment failed. Please try again or use a different card.';errEl.style.display='block'}SFX.error();return}
-        }
-        box.style.display='none';
-        if(errEl){errEl.textContent='Still confirming your payment. If this takes more than a minute, contact us with your order reference: '+orderId;errEl.style.display='block'}
-        return;
-      }
       const pend=$('#orderPending');if(pend)pend.style.display='block';
       SFX.success();
       window.location.href=payJson.redirect_url;
