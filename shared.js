@@ -1,4 +1,26 @@
 (()=>{
+let actx=null;
+function sfxCtx(){if(!actx){try{actx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(actx&&actx.state==='suspended')actx.resume().catch(()=>{});return actx}
+function sfxOn(){return localStorage.ftl_sfx!=='0'}
+function tone(freq,dur,type,vol,delay){
+  if(!sfxOn())return;const ctx=sfxCtx();if(!ctx)return;
+  const t0=ctx.currentTime+(delay||0),osc=ctx.createOscillator(),g=ctx.createGain();
+  osc.type=type||'sine';osc.frequency.setValueAtTime(freq,t0);
+  g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol??0.1,t0+0.008);g.gain.exponentialRampToValueAtTime(0.0001,t0+(dur||0.12));
+  osc.connect(g);g.connect(ctx.destination);osc.start(t0);osc.stop(t0+(dur||0.12)+0.03);
+}
+const SFX={
+  click:()=>tone(720,0.07,'sine',0.07),
+  nav:()=>tone(600,0.05,'sine',0.055),
+  add:()=>{tone(660,0.09,'triangle',0.09);tone(880,0.11,'triangle',0.08,0.07)},
+  open:()=>tone(420,0.1,'sine',0.07),
+  close:()=>tone(320,0.09,'sine',0.06),
+  success:()=>{tone(523.25,0.12,'triangle',0.09);tone(659.25,0.12,'triangle',0.09,0.1);tone(783.99,0.18,'triangle',0.09,0.2)},
+  error:()=>{tone(220,0.16,'sawtooth',0.07);tone(170,0.22,'sawtooth',0.07,0.12)},
+  tap:()=>tone(540,0.06,'sine',0.06)
+};
+window.FTL_SFX=SFX;
+addEventListener('pointerdown',()=>sfxCtx(),{once:true});
 const G=window.FTL,sb=(G.SUPABASE_URL&&window.supabase)?supabase.createClient(G.SUPABASE_URL,G.SUPABASE_KEY):null;
 const DEF_NET=[['/','FTL International'],['/trade','FTL Trade'],['/tech','FTL Tech'],['/motors','FTL Motors'],['/build','FTL Build'],['/labs','FTL Labs']];
 const normNetHref=h=>{if(!h)return h;let x=h.replace(/^\/+/,'').replace(/\.html$/,'');if(x==='ftl-international'||x==='')return'/';return'/'+x};
@@ -26,6 +48,7 @@ function renderCheckoutSummary(){
 }
 function openCheckout(){
   if(!CART.length)return alert('Your cart is empty.');
+  SFX.open();
   $('#cartDrawer').classList.remove('open');$('#cartScrim').classList.remove('open');
   const cw=$('.checkout-wrap');if(cw)cw.style.display='';
   const ok=$('#orderOk');if(ok)ok.style.display='none';
@@ -42,16 +65,17 @@ async function checkPaymentReturn(){
   $('#checkoutModal').classList.add('open');$('#checkoutScrim').classList.add('open');
   const cw=$('.checkout-wrap');if(cw)cw.style.display='none';
   const pend=$('#orderPending'),ok=$('#orderOk'),errEl=$('#orderErr');
-  if(payState==='cancel'){if(errEl){errEl.textContent='Payment was cancelled. Your cart is still saved — you can try again.';errEl.style.display='block'}return}
-  if(payState==='failed'){if(errEl){errEl.textContent='Payment failed. Please try again or use a different card.';errEl.style.display='block'}return}
+  if(payState==='cancel'){if(errEl){errEl.textContent='Payment was cancelled. Your cart is still saved — you can try again.';errEl.style.display='block'}SFX.error();return}
+  if(payState==='failed'){if(errEl){errEl.textContent='Payment failed. Please try again or use a different card.';errEl.style.display='block'}SFX.error();return}
   if(pend){pend.textContent='Confirming your payment…';pend.style.display='block'}
   if(!sb)return;
   for(let i=0;i<12;i++){
-    const{data}=await sb.from('orders').select('payment_status').eq('id',orderId).maybeSingle();
-    if(data&&data.payment_status==='paid'){
+    const{data:payStatus}=await sb.rpc('get_order_payment_status',{p_id:orderId});
+    if(payStatus==='paid'){
       clearCart();
       if(pend)pend.style.display='none';
       if(ok){ok.style.display='block'}
+      SFX.success();
       return;
     }
     await new Promise(r=>setTimeout(r,1500));
@@ -385,7 +409,7 @@ function doRender(){
   document.title=S.name;
   $('#root').innerHTML=`<div id="bar"></div><div class="brandmark">✦</div>
   <div class="strip"><span>${E('ann',S.ann)}</span><span>${netLinks()}</span></div>
-  <header><a class="logo" href="#${S.tabs[0].id}"><i>${EI('logomark',S.mark)}</i>${E('brand',S.name)}</a><nav>${navLinks()}<button id="th" title="Light or dark">◐</button><button id="cartBtn" title="Cart">🛒<span id="cartCount"></span></button></nav></header>
+  <header><a class="logo" href="#${S.tabs[0].id}"><i>${EI('logomark',S.mark)}</i>${E('brand',S.name)}</a><nav>${navLinks()}<button id="th" title="Light or dark">◐</button><button id="sfxBtn" title="Sound on/off">${sfxOn()?'🔊':'🔇'}</button><button id="cartBtn" title="Cart">🛒<span id="cartCount"></span></button></nav></header>
   <div id="cartDrawer"></div><div id="cartScrim"></div>
   <div id="checkoutScrim"></div><div id="checkoutModal">${checkoutModalHTML()}</div>
   ${S.tabs.map(t=>`<main class="pg" id="t-${t.id}">${ED()?`<div class="btoolbar"><button class="addb" data-tab="${t.id}" type="button">+ Add block</button></div>`:''}${t.b.map((b,i)=>ED()?`<div class="bwrap">${R[b.k](b,t.id+'.'+i+'.')}<button class="xb" data-tab="${t.id}" data-idx="${i}" type="button">✕ Remove this block (${b.k})</button></div>`:R[b.k](b,t.id+'.'+i+'.')).join('')}</main>`).join('')}
@@ -468,7 +492,7 @@ function wireScrollFx(){
 function wire(){
   wireScrollFx();
   $$('.cat').forEach(g=>{cats(g);$('.srch',g.parentNode).oninput=()=>filt(g)});
-  $$('.add').forEach(b=>b.onclick=()=>{if(ED())return;basket.push($('h3',b.parentNode).textContent);sessionStorage.b=JSON.stringify(basket);tray();b.textContent='Added ✓';b.classList.add('pop');setTimeout(()=>b.classList.remove('pop'),500)});
+  $$('.add').forEach(b=>b.onclick=()=>{if(ED())return;basket.push($('h3',b.parentNode).textContent);sessionStorage.b=JSON.stringify(basket);tray();b.textContent='Added ✓';b.classList.add('pop');setTimeout(()=>b.classList.remove('pop'),500);SFX.add()});
   $$('.btn').forEach(b=>{if(!ED()){b.onmousemove=e=>{const r=b.getBoundingClientRect();b.style.transform=`translate(${(e.clientX-r.left-r.width/2)*.2}px,${(e.clientY-r.top-r.height/2)*.3}px)`};b.onmouseleave=()=>b.style.transform=''}});
   $$('.del').forEach(b=>b.onclick=e=>{e.stopPropagation();b.parentNode.remove()});
   $$('.imgbtn').forEach(b=>b.onclick=e=>{e.stopPropagation();e.preventDefault();
@@ -511,41 +535,45 @@ function wire(){
   });
   $$('[data-add]').forEach(b=>b.onclick=()=>{const g=$('.cat',b.parentNode);g.insertAdjacentHTML('beforeend',card({e:'🆕',c:'New',n:'New item',p:'Price on request'}));wire();setEdit(true)});
   $$('.calc').forEach(c=>c.oninput=()=>calc(c));
-  $$('.q').forEach(b=>b.onclick=()=>{if(ED())return;const m=$('.msgs',b.closest('.chat')),a=b.nextElementSibling.textContent;m.insertAdjacentHTML('beforeend',`<div class="m u">${b.textContent}</div><div class="m b" id="ty">…</div>`);m.scrollTop=1e4;setTimeout(()=>{$('#ty').textContent=a;$('#ty').removeAttribute('id');m.scrollTop=1e4},700)});
+  $$('.q').forEach(b=>b.onclick=()=>{if(ED())return;SFX.tap();const m=$('.msgs',b.closest('.chat')),a=b.nextElementSibling.textContent;m.insertAdjacentHTML('beforeend',`<div class="m u">${b.textContent}</div><div class="m b" id="ty">…</div>`);m.scrollTop=1e4;setTimeout(()=>{$('#ty').textContent=a;$('#ty').removeAttribute('id');m.scrollTop=1e4},700)});
   $$('.cf').forEach(f=>f.onsubmit=async e=>{e.preventDefault();if(!G.FORMSPREE_ID)return alert('Add FORMSPREE_ID in config.js first.');
     const d=new FormData(f);d.append('_subject','New enquiry: '+S.name);const r=await fetch('https://formspree.io/f/'+G.FORMSPREE_ID,{method:'POST',body:d,headers:{Accept:'application/json'}});
-    if(r.ok){if(sb)sb.from('leads').insert({site:S.id,name:d.get('name'),email:d.get('email'),phone:d.get('phone'),topic:d.get('topic'),message:d.get('message')});basket=[];sessionStorage.b='[]';tray();f.style.display='none';f.nextElementSibling.style.display='block'}else alert('Could not send. Try again.')});
+    if(r.ok){if(sb)sb.from('leads').insert({site:S.id,name:d.get('name'),email:d.get('email'),phone:d.get('phone'),topic:d.get('topic'),message:d.get('message')});basket=[];sessionStorage.b='[]';tray();f.style.display='none';f.nextElementSibling.style.display='block';SFX.success()}else{SFX.error();alert('Could not send. Try again.')}});
   $$('.tilt').forEach(c=>{c.onmousemove=e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;c.style.transform=`perspective(700px) rotateY(${x*12}deg) rotateX(${-y*12}deg)`};c.onmouseleave=()=>c.style.transform=''});
-  $('#th').onclick=()=>{const on=!document.body.classList.contains('lt');localStorage.lt=+on;document.body.classList.toggle('lt',on);if(on)applyLightVariant();else resetThemeVars()};
-  const cartBtn=$('#cartBtn');if(cartBtn)cartBtn.onclick=()=>{$('#cartDrawer').classList.toggle('open');$('#cartScrim').classList.toggle('open')};
-  const cartScrim=$('#cartScrim');if(cartScrim)cartScrim.onclick=()=>{$('#cartDrawer').classList.remove('open');$('#cartScrim').classList.remove('open')};
-  const closeBtn=$('#closeCheckout');if(closeBtn)closeBtn.onclick=closeCheckout;
-  const checkoutScrim=$('#checkoutScrim');if(checkoutScrim)checkoutScrim.onclick=closeCheckout;
-  $$('.buy').forEach(b=>b.onclick=()=>{const p=PRODUCTS.find(x=>x.id===b.dataset.id);if(p){addToCart(p);b.textContent='Added ✓';setTimeout(()=>b.textContent='Add to cart',900)}});
+  $('#th').onclick=()=>{SFX.click();const on=!document.body.classList.contains('lt');localStorage.lt=+on;document.body.classList.toggle('lt',on);if(on)applyLightVariant();else resetThemeVars()};
+  const sfxBtn=$('#sfxBtn');if(sfxBtn)sfxBtn.onclick=()=>{const on=!sfxOn();localStorage.ftl_sfx=on?'1':'0';sfxBtn.textContent=on?'🔊':'🔇';if(on)SFX.click()};
+  $$('nav a').forEach(a=>a.addEventListener('click',()=>SFX.nav()));
+  const cartBtn=$('#cartBtn');if(cartBtn)cartBtn.onclick=()=>{const opening=!$('#cartDrawer').classList.contains('open');$('#cartDrawer').classList.toggle('open');$('#cartScrim').classList.toggle('open');opening?SFX.open():SFX.close()};
+  const cartScrim=$('#cartScrim');if(cartScrim)cartScrim.onclick=()=>{$('#cartDrawer').classList.remove('open');$('#cartScrim').classList.remove('open');SFX.close()};
+  const closeBtn=$('#closeCheckout');if(closeBtn)closeBtn.onclick=()=>{SFX.close();closeCheckout()};
+  const checkoutScrim=$('#checkoutScrim');if(checkoutScrim)checkoutScrim.onclick=()=>{SFX.close();closeCheckout()};
+  $$('.buy').forEach(b=>b.onclick=()=>{const p=PRODUCTS.find(x=>x.id===b.dataset.id);if(p){addToCart(p);b.textContent='Added ✓';setTimeout(()=>b.textContent='Add to cart',900);SFX.add()}});
   $$('#checkoutForm').forEach(f=>f.onsubmit=async e=>{e.preventDefault();
     if(!CART.length)return alert('Your cart is empty.');
     const errEl=$('#orderErr');if(errEl){errEl.style.display='none';errEl.textContent=''}
     const btn=$('#checkoutSubmitBtn');if(btn){btn.disabled=true;btn.textContent='Processing…'}
     const d=new FormData(f);
-    const order={site:S.id,customer_name:d.get('name'),phone:d.get('phone'),email:d.get('email')||null,address:d.get('address'),city:d.get('city'),emirate:d.get('emirate'),items:CART.map(i=>({id:i.id,name:i.name,price:i.price,qty:i.qty})),subtotal_aed:cartTotal(),payment_method:'card',payment_status:'pending',order_status:'awaiting_payment',notes:d.get('notes')||null};
+    const orderItems=CART.map(i=>({id:i.id,name:i.name,price:i.price,qty:i.qty}));
     try{
       if(!sb)throw new Error('Payments are not configured yet.');
-      const{data:inserted,error}=await sb.from('orders').insert(order).select().single();
+      const{data:orderId,error}=await sb.rpc('create_order',{p_site:S.id,p_customer_name:d.get('name'),p_phone:d.get('phone'),p_email:d.get('email')||null,p_address:d.get('address'),p_city:d.get('city'),p_emirate:d.get('emirate'),p_items:orderItems,p_subtotal_aed:cartTotal(),p_notes:d.get('notes')||null});
       if(error)throw new Error(error.message);
       const payRes=await fetch(G.SUPABASE_URL+'/functions/v1/create-payment',{
         method:'POST',
         headers:{'Content-Type':'application/json','Authorization':'Bearer '+G.SUPABASE_KEY,'apikey':G.SUPABASE_KEY},
-        body:JSON.stringify({order_id:inserted.id,return_url:location.origin+location.pathname})
+        body:JSON.stringify({order_id:orderId,return_url:location.origin+location.pathname})
       });
       const payJson=await payRes.json();
       if(!payRes.ok||!payJson.redirect_url)throw new Error(payJson.error||'Could not start payment.');
       const cw=$('.checkout-wrap');if(cw)cw.style.display='none';
       const pend=$('#orderPending');if(pend)pend.style.display='block';
+      SFX.success();
       window.location.href=payJson.redirect_url;
       return;
     }catch(err){
       if(btn){btn.disabled=false;btn.textContent='Continue to payment'}
       if(errEl){errEl.textContent='Could not place order: '+err.message;errEl.style.display='block'}
+      SFX.error();
       return;
     }
   });
@@ -585,9 +613,9 @@ function wire(){
       const code=$('#pin').value;if(!code)return;
       if(!sb)return alert("Can't verify right now - the backend hasn't loaded. Check your connection and try again.");
       sb.rpc('verify_admin',{p_code:code}).then(({data,error})=>{
-        if(error||!data)return alert('Wrong code.');
-        CODE=code;admin=true;render();route();
-      }).catch(()=>alert('Could not reach the backend. Try again.'));
+        if(error||!data){SFX.error();return alert('Wrong code.')}
+        SFX.success();CODE=code;admin=true;render();route();
+      }).catch(()=>{SFX.error();alert('Could not reach the backend. Try again.')});
     };
     $('#unlockBtn').onclick=unlock;
     pinEl.onkeydown=e=>{if(e.key=='Enter')unlock()};
@@ -597,11 +625,12 @@ function wire(){
     $$('.cat').forEach(g=>C['L.'+g.dataset.lid]=JSON.stringify($$('.cd',g).map(c=>{const f=k=>$(`[data-f=${k}]`,c).textContent;const emDiv=$('[data-f=e]',c);const imgTag=emDiv.querySelector('img');return{e:imgTag?(c.dataset.efallback||'🆕'):emDiv.textContent,img:imgTag?imgTag.src:'',c:f('c'),n:f('n'),p:f('p')}})));
     if(sb&&CODE){
       const{error}=await sb.rpc('save_content',{p_site:S.id,p_items:C,p_code:CODE});
+      error?SFX.error():SFX.success();
       alert(error?error.message:'Saved to Supabase');
     }else if(sb){
-      alert('Enter the admin code again (session expired) before saving.');
+      SFX.error();alert('Enter the admin code again (session expired) before saving.');
     }else{
-      localStorage['ftl_'+S.id]=JSON.stringify(C);alert('Saved in this browser (demo mode)');
+      localStorage['ftl_'+S.id]=JSON.stringify(C);SFX.success();alert('Saved in this browser (demo mode)');
     }};
   let q=0;setInterval(()=>{const a=$$('.pg.on .qt');if(a.length){a.forEach((e,i)=>e.classList.toggle('on',i==q%a.length));q++}},4000);
   const q0=$('.pg.on .qt');if(q0)q0.classList.add('on');
