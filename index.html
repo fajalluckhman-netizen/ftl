@@ -187,7 +187,7 @@ function playIntro(force){
   sessionStorage.ftlIntroMain='1';
   const cur=document.createElement('div');cur.className='curtain';
   const hasImg=typeof C.logomark==='string'&&/^https?:\/\//.test(C.logomark);
-  cur.innerHTML=`${hasImg?`<span class="cmk cmki"><img src="${C.logomark}"></span>`:`<span class="cmk">FTL</span>`}<b>International</b>`;
+  cur.innerHTML=`${hasImg?`<span class="cmk cmki"><img src="${C.logomark}"></span>`:`<span class="cmk">FTL</span>`}<b>${C['brand.name']??'International'}</b>`;
   document.body.appendChild(cur);
   requestAnimationFrame(()=>requestAnimationFrame(()=>cur.classList.add('go')));
   setTimeout(()=>{cur.classList.add('out');setTimeout(()=>cur.remove(),750)},900);
@@ -424,6 +424,8 @@ function render(){
   resetThemeVars();applyFonts();
   if(localStorage.lt==1){document.body.classList.add('lt');applyLightVariant()}else document.body.classList.remove('lt');
   $('#lgi').innerHTML=EI('logomark','FTL');
+  const bn=$('[data-k="brand.name"]');if(bn)bn.textContent=C['brand.name']??'International';
+  document.title='FTL '+(C['brand.name']??'International');
   $('#nav').innerHTML=['home','divisions','team','contact'].map(p=>`<a href="#${p}" data-p="${p}">${E('nav.'+p,p[0].toUpperCase()+p.slice(1))}</a>`).join('');
   $('#app').innerHTML=`
 <div class="page" id="p-home">
