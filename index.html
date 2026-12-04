@@ -472,6 +472,14 @@ function render(){
   <input name="_gotcha" style="display:none" tabindex="-1"><button class="btn" type="submit">${E('ct.b','Send message')}</button></form>
  <div class="ok" id="ok">${E('ct.ok','Thanks. We will reply within one working day.')}</div>
  <p style="margin-top:30px;color:var(--mut)">${E('ct.addr','Office address, phone and email go here.')}</p>
+ <div class="eyebrow" style="margin-top:50px">FAQ</div><h2 style="margin:6px 0 20px;font-size:1.6rem">${E('faq.t','Questions we get')}</h2>
+ <div style="display:grid;gap:18px;max-width:640px">
+  <div><b>${E('faq.q0','What does FTL International do?')}</b><p style="color:var(--mut);margin:4px 0 0">${E('faq.a0','FTL International is the parent company behind our Trade, Tech, Motors, Build and Labs divisions — each runs its own shop and services under one licence.')}</p></div>
+  <div><b>${E('faq.q1','How do payments work?')}</b><p style="color:var(--mut);margin:4px 0 0">${E('faq.a1','Orders placed through our shops are paid securely online by card via Ziina. We do not accept cash on delivery.')}</p></div>
+  <div><b>${E('faq.q2','Do you deliver across the UAE?')}</b><p style="color:var(--mut);margin:4px 0 0">${E('faq.a2','Yes. Most orders are delivered within 3-7 working days of payment, with tracking shared once your order ships.')}</p></div>
+  <div><b>${E('faq.q3','What is your returns policy?')}</b><p style="color:var(--mut);margin:4px 0 0">${E('faq.a3','All sales are final — we do not accept returns or exchanges. Please check your order carefully before confirming at checkout. If an item arrives damaged or faulty, contact us within 48 hours of delivery and we will make it right.')}</p></div>
+  <div><b>${E('faq.q4','How do I get support after an order?')}</b><p style="color:var(--mut);margin:4px 0 0">${E('faq.a4','Use the contact form on this page, or WhatsApp the number listed below, and our team will respond within one working day.')}</p></div>
+ </div>
 </section></div>
 <div class="page" id="p-admin"><section>${isAdmin?adminDash():adminGate()}</section></div>`;
   $('#ft').innerHTML=`<div><h3>${E('ft.name','FTL International')}</h3>${E('ft.tag','Trading, technology and consulting under one licence.','p')}</div>
