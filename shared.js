@@ -155,7 +155,7 @@ function hexToHsl(hex){hex=(hex||'#000000').replace('#','');if(hex.length===3)he
 function hslToHex(h,s,l){let r,g,b;if(s===0){r=g=b=l}else{const hue2rgb=(p,q,t)=>{if(t<0)t+=1;if(t>1)t-=1;if(t<1/6)return p+(q-p)*6*t;if(t<1/2)return q;if(t<2/3)return p+(q-p)*(2/3-t)*6;return p};const q=l<0.5?l*(1+s):l+s-l*s,p=2*l-q;r=hue2rgb(p,q,h+1/3);g=hue2rgb(p,q,h);b=hue2rgb(p,q,h-1/3)}const toHex=x=>Math.round(Math.max(0,Math.min(1,x))*255).toString(16).padStart(2,'0');return'#'+toHex(r)+toHex(g)+toHex(b)}
 function tint(hex,o){const[h,s]=hexToHsl(hex);let ns=s;if(o.sMax!=null)ns=Math.min(ns,o.sMax);if(o.sMin!=null)ns=Math.max(ns,o.sMin);return hslToHex(h,ns,o.l)}
 function darkenIfLight(hex){const[h,s,l]=hexToHsl(hex);return l>0.55?hslToHex(h,Math.max(s,0.45),0.40):hex}
-function applyDarkTheme(){const th=S.theme;for(const k in th)document.documentElement.style.setProperty('--'+k,C['th.'+k]??th[k])}
+function applyDarkTheme(){const th=S.theme;for(const k in th)document.documentElement.style.setProperty('--'+k,C['th.'+k]??th[k]);const rt=document.documentElement.style;rt.setProperty('--bg-decor',C['th.bgDecor']||'none');rt.setProperty('--bg-decor-size',C['th.bgDecorSize']||'cover');rt.setProperty('--bg-decor-repeat',C['th.bgDecorRepeat']||'no-repeat')}
 function applyLightVariant(){const dv=k=>getComputedStyle(document.documentElement).getPropertyValue('--'+k).trim()||'#000000';const bg=dv('bg'),bg2=dv('bg2'),ac=dv('ac'),ac2=dv('ac2');const rt=document.documentElement.style;rt.setProperty('--bg',tint(bg,{l:.96,sMax:.35}));rt.setProperty('--bg2',tint(bg2,{l:.99,sMax:.18}));rt.setProperty('--ink',tint(bg,{l:.14,sMax:.30}));rt.setProperty('--mut',tint(bg,{l:.42,sMax:.18}));rt.setProperty('--ac',darkenIfLight(ac));rt.setProperty('--ac2',darkenIfLight(ac2))}
 function resetThemeVars(){document.documentElement.style.removeProperty('--ink');document.documentElement.style.removeProperty('--mut');applyDarkTheme()}
 const famName=v=>{const m=/^['"]?([^'",]+)/.exec(v||'');return m?m[1]:''};
@@ -165,6 +165,18 @@ function heroKeyPrefix(){for(const t of S.tabs)for(let i=0;i<t.b.length;i++)if(t
 async function persistContent(msg){if(sb&&CODE){const{error}=await sb.rpc('save_content',{p_site:S.id,p_items:C,p_code:CODE});if(msg)alert(error?error.message:msg)}else if(sb){if(msg)alert('Enter the admin code again (session expired).')}else{localStorage['ftl_'+S.id]=JSON.stringify(C);if(msg)alert(msg+' (saved in this browser - demo mode)')}}
 const FONT_HEAD_OPTS=[['Sora','Sora — modern & clean'],['Space Grotesk','Space Grotesk — technical'],['Plus Jakarta Sans','Plus Jakarta Sans — friendly professional'],['Outfit','Outfit — minimal geometric'],['Archivo','Archivo — strong & structural'],['Oswald','Oswald — bold condensed'],['Lexend','Lexend — clear & confident'],['Libre Franklin','Libre Franklin — editorial'],['DM Sans','DM Sans — neutral professional'],['Fraunces','Fraunces — elegant serif']];
 const FONT_BODY_OPTS=[['Inter','Inter'],['Manrope','Manrope'],['Plus Jakarta Sans','Plus Jakarta Sans'],['Public Sans','Public Sans'],['DM Sans','DM Sans']];
+const THEMES=[
+{id:'classic',name:'Classic Navy',ac:'#ffb703',ac2:'#2ec4b6',bg:'#0a2540',bg2:'#0f3157',decor:'none',dsize:'cover',drep:'no-repeat'},
+{id:'matcha-latte',name:'Matcha Latte 🍵',ac:'#9cc26b',ac2:'#e9d8a6',bg:'#1b2416',bg2:'#26331e',decor:'radial-gradient(ellipse 55% 45% at 10% 15%,#9cc26b4d 0%,transparent 60%),radial-gradient(ellipse 50% 40% at 90% 12%,#e9d8a640 0%,transparent 60%),radial-gradient(ellipse 60% 50% at 18% 90%,#6b8f4740 0%,transparent 60%),radial-gradient(ellipse 55% 45% at 88% 85%,#9cc26b40 0%,transparent 55%)',dsize:'cover',drep:'no-repeat'},
+{id:'strawberry-milk',name:'Strawberry Milk 🍓',ac:'#f598b3',ac2:'#ffe1ea',bg:'#2a1620',bg2:'#38202c',decor:'radial-gradient(ellipse 55% 45% at 12% 18%,#f598b350 0%,transparent 60%),radial-gradient(ellipse 50% 40% at 88% 15%,#ffe1ea45 0%,transparent 60%),radial-gradient(ellipse 60% 50% at 20% 88%,#ff6f9140 0%,transparent 60%),radial-gradient(ellipse 55% 45% at 85% 82%,#f598b340 0%,transparent 55%)',dsize:'cover',drep:'no-repeat'},
+{id:'lavender-haze',name:'Lavender Haze 💜',ac:'#b79ced',ac2:'#e7d9ff',bg:'#1c1730',bg2:'#2a2347',decor:'radial-gradient(ellipse 55% 45% at 10% 20%,#b79ced4d 0%,transparent 60%),radial-gradient(ellipse 50% 40% at 90% 14%,#e7d9ff40 0%,transparent 60%),radial-gradient(ellipse 60% 50% at 18% 88%,#8a6fd640 0%,transparent 60%),radial-gradient(ellipse 55% 45% at 88% 85%,#b79ced3d 0%,transparent 55%)',dsize:'cover',drep:'no-repeat'},
+{id:'peach-fuzz',name:'Peach Fuzz 🍑',ac:'#ffb787',ac2:'#ffd9b3',bg:'#2c1a10',bg2:'#3c2516',decor:'radial-gradient(ellipse 55% 45% at 12% 18%,#ffb7874d 0%,transparent 60%),radial-gradient(ellipse 50% 40% at 88% 12%,#ffd9b340 0%,transparent 60%),radial-gradient(ellipse 60% 50% at 20% 88%,#ff8f5a40 0%,transparent 60%),radial-gradient(ellipse 55% 45% at 85% 85%,#ffb78740 0%,transparent 55%)',dsize:'cover',drep:'no-repeat'},
+{id:'ocean-pop',name:'Ocean Pop 🌊',ac:'#3ec6e0',ac2:'#a0f0e6',bg:'#07202c',bg2:'#0c2e3d',decor:'radial-gradient(ellipse 55% 45% at 10% 18%,#3ec6e050 0%,transparent 60%),radial-gradient(ellipse 50% 40% at 90% 14%,#a0f0e640 0%,transparent 60%),radial-gradient(ellipse 60% 50% at 18% 88%,#1f8fab40 0%,transparent 60%),radial-gradient(ellipse 55% 45% at 85% 82%,#3ec6e03d 0%,transparent 55%)',dsize:'cover',drep:'no-repeat'},
+{id:'butter-yellow',name:'Butter Yellow 🧈',ac:'#f3d34a',ac2:'#fff3c4',bg:'#241f0d',bg2:'#332b14',decor:'radial-gradient(ellipse 55% 45% at 12% 15%,#f3d34a4d 0%,transparent 60%),radial-gradient(ellipse 50% 40% at 88% 12%,#fff3c440 0%,transparent 60%),radial-gradient(ellipse 60% 50% at 20% 88%,#e0b92e40 0%,transparent 60%),radial-gradient(ellipse 55% 45% at 85% 85%,#f3d34a3d 0%,transparent 55%)',dsize:'cover',drep:'no-repeat'},
+{id:'mocha-mousse',name:'Mocha Mousse ☕',ac:'#c08a5e',ac2:'#e8cdb0',bg:'#20140d',bg2:'#2e1d13',decor:'radial-gradient(ellipse 55% 45% at 12% 18%,#c08a5e4d 0%,transparent 60%),radial-gradient(ellipse 50% 40% at 88% 14%,#e8cdb040 0%,transparent 60%),radial-gradient(ellipse 60% 50% at 18% 88%,#8a5a3640 0%,transparent 60%),radial-gradient(ellipse 55% 45% at 85% 82%,#c08a5e3d 0%,transparent 55%)',dsize:'cover',drep:'no-repeat'},
+{id:'y2k-checker',name:'Y2K Checker ♟️',ac:'#49c5c5',ac2:'#fdf6d8',bg:'#0b2a2a',bg2:'#113636',decor:'conic-gradient(from 90deg at 1px 1px,#49c5c53d 90deg,transparent 90deg)',dsize:'36px 36px',drep:'repeat'},
+{id:'midnight-berry',name:'Midnight Berry 🍇',ac:'#d6336c',ac2:'#f7c6d9',bg:'#1f0a16',bg2:'#301024',decor:'radial-gradient(ellipse 55% 45% at 10% 18%,#d6336c4d 0%,transparent 60%),radial-gradient(ellipse 50% 40% at 90% 14%,#f7c6d940 0%,transparent 60%),radial-gradient(ellipse 60% 50% at 18% 88%,#9c214f40 0%,transparent 60%),radial-gradient(ellipse 55% 45% at 85% 82%,#d6336c3d 0%,transparent 55%)',dsize:'cover',drep:'no-repeat'}
+];
 const OUTRO_COPY={
 trade:'Ready to stock up?',
 tech:'Ready to deploy?',
@@ -281,7 +293,11 @@ function panelShop(){
 }
 function panelDesign(){
   const hp=heroKeyPrefix();
-  return `<h3 style="margin-bottom:10px">Colours</h3>
+  const curTheme=C['th.themeName']||'classic';
+  return `<h3 style="margin-bottom:6px">Themes</h3>
+  <p style="color:var(--mut);font-size:.85rem;max-width:560px;margin-bottom:14px">Pick an aesthetic - it sets the colours and background for the whole site in one click. You can still fine-tune the exact colours below after.</p>
+  <div class="themes-grid">${THEMES.map(t=>`<button type="button" class="theme-sw${t.id===curTheme?' on':''}" data-th="${t.id}" style="background:linear-gradient(135deg,${t.bg},${t.bg2} 55%,${t.ac} 120%)"><span style="display:flex;gap:4px"><span class="theme-dot" style="background:${t.ac}"></span><span class="theme-dot" style="background:${t.ac2}"></span></span><b>${t.name}</b></button>`).join('')}</div>
+  <h3 style="margin:22px 0 10px">Colours</h3>
   <div class="ci" style="max-width:420px;margin-bottom:20px">
   <label>Accent <input type="color" id="c1"></label>
   <label>Accent 2 <input type="color" id="c2"></label>
@@ -420,6 +436,17 @@ function fillAdPanel(){
   else if(adPanel=='design'){
     el.innerHTML=panelDesign();
     [['c1','ac'],['c2','ac2'],['c3','bg'],['c4','bg2']].forEach(([id,key])=>{const i=$('#'+id);if(i){i.value=getComputedStyle(document.documentElement).getPropertyValue('--'+key).trim();i.oninput=e=>{document.documentElement.style.setProperty('--'+key,e.target.value);C['th.'+key]=e.target.value;if(document.body.classList.contains('lt'))applyLightVariant()}}});
+    $$('.theme-sw',el).forEach(b=>b.onclick=()=>{
+      const t=THEMES.find(x=>x.id===b.dataset.th);if(!t)return;
+      const rt=document.documentElement.style;
+      rt.setProperty('--ac',t.ac);rt.setProperty('--ac2',t.ac2);rt.setProperty('--bg',t.bg);rt.setProperty('--bg2',t.bg2);
+      rt.setProperty('--bg-decor',t.decor);rt.setProperty('--bg-decor-size',t.dsize);rt.setProperty('--bg-decor-repeat',t.drep);
+      C['th.ac']=t.ac;C['th.ac2']=t.ac2;C['th.bg']=t.bg;C['th.bg2']=t.bg2;C['th.bgDecor']=t.decor;C['th.bgDecorSize']=t.dsize;C['th.bgDecorRepeat']=t.drep;C['th.themeName']=t.id;
+      ['c1','c2','c3','c4'].forEach((id,i)=>{const inp=$('#'+id);if(inp)inp.value=[t.ac,t.ac2,t.bg,t.bg2][i]});
+      $$('.theme-sw',el).forEach(x=>x.classList.toggle('on',x===b));
+      if(document.body.classList.contains('lt'))applyLightVariant();
+      SFX.click&&SFX.click();
+    });
     const f1cur=famName(getComputedStyle(document.documentElement).getPropertyValue('--f1'));
     const f2cur=famName(getComputedStyle(document.documentElement).getPropertyValue('--f2'));
     const f1sel=$('#f1sel'),f2sel=$('#f2sel');
